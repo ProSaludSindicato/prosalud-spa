@@ -1,0 +1,187 @@
+import axios from 'axios';
+import api, { authenticatedApi } from './api';
+import { getAffiliateSessionToken } from '@/utils/affiliateSessionToken';
+import type {
+  HabilitationCatalog,
+  HabilitationCourseType,
+  HabilitationDocument,
+  HabilitationDocumentData,
+  HabilitationDocumentFilters,
+  HabilitationDocumentKind,
+  HabilitationDocumentStatus,
+  HabilitationExpiration,
+  HabilitationExportBatch,
+  HabilitationInsurer,
+  HabilitationMinInsuredAmount,
+  HabilitationParameters,
+  HabilitationPublicDocument,
+  HabilitationReminderLog,
+  PaginatedResponse,
+} from '@/types/habilitation';
+
+const ADMIN = '/api/admin/habilitation';
+
+const affiliateHeaders = () => {
+  const token = getAffiliateSessionToken();
+  return token ? { 'X-Voter-Token': token } : {};
+};
+
+const cleanParams = (params: object) =>
+  Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
+
+/** Endpoints públicos del afiliado (requieren la sesión de actualización de datos). */
+export const habilitationPublicApi = {
+  async getCatalog(): Promise<HabilitationCatalog> {
+    const { data } = await api.get('/api/habilitation/catalog');
+    return data.data;
+  },
+
+  async getMyDocuments(): Promise<HabilitationPublicDocument[]> {
+    const { data } = await api.get('/api/habilitation/my-documents', { headers: affiliateHeaders() });
+    return data.data;
+  },
+
+  async uploadDocuments(payload: {
+    kind: HabilitationDocumentKind;
+    fullName: string;
+    email: string;
+    files: File[];
+  }): Promise<{ message: string; documents: HabilitationPublicDocument[] }> {
+    const formData = new FormData();
+    formData.append('kind', payload.kind);
+    formData.append('full_name', payload.fullName);
+    formData.append('email', payload.email);
+    payload.files.forEach((file) => formData.append('files[]', file));
+
+    // Se usa axios directo (sin Content-Type fijo) para que el navegador agregue el boundary del multipart.
+    const { data } = await axios.post(`${api.defaults.baseURL}/api/habilitation/documents`, formData, {
+      headers: { Accept: 'application/json', ...affiliateHeaders() },
+      withCredentials: false,
+      timeout: 120000,
+    });
+
+    return { message: data.message, documents: data.data };
+  },
+};
+
+/** Endpoints internos de Talento Humano. */
+export const habilitationAdminApi = {
+  async listDocuments(
+    filters: HabilitationDocumentFilters
+  ): Promise<PaginatedResponse<HabilitationDocument> & { summary: Partial<Record<HabilitationDocumentStatus, number>> }> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/documents`, { params: cleanParams(filters) });
+    return data;
+  },
+
+  async getDocument(id: number): Promise<HabilitationDocument> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/documents/${id}`);
+    return data.data;
+  },
+
+  async getDocumentFile(id: number): Promise<Blob> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/documents/${id}/file`, { responseType: 'blob' });
+    return data;
+  },
+
+  async updateDocumentData(id: number, documentData: HabilitationDocumentData): Promise<HabilitationDocument> {
+    const { data } = await authenticatedApi.put(`${ADMIN}/documents/${id}`, { data: documentData });
+    return data.data;
+  },
+
+  async approveDocument(id: number, notes?: string): Promise<HabilitationDocument> {
+    const { data } = await authenticatedApi.post(`${ADMIN}/documents/${id}/approve`, { notes });
+    return data.data;
+  },
+
+  async rejectDocument(id: number, reason: string): Promise<HabilitationDocument> {
+    const { data } = await authenticatedApi.post(`${ADMIN}/documents/${id}/reject`, { reason });
+    return data.data;
+  },
+
+  async reprocessDocument(id: number): Promise<HabilitationDocument> {
+    const { data } = await authenticatedApi.post(`${ADMIN}/documents/${id}/reprocess`);
+    return data.data;
+  },
+
+  async listExports(page = 1): Promise<PaginatedResponse<HabilitationExportBatch>> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/exports`, { params: { page } });
+    return data;
+  },
+
+  async createExport(): Promise<{ message: string; batch: HabilitationExportBatch }> {
+    const { data } = await authenticatedApi.post(`${ADMIN}/exports`);
+    return { message: data.message, batch: data.data };
+  },
+
+  async downloadExport(batchId: number): Promise<Blob> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/exports/${batchId}/download`, { responseType: 'blob' });
+    return data;
+  },
+
+  async listExpirations(params: { window?: string; kind?: string; search?: string; page?: number }): Promise<PaginatedResponse<HabilitationExpiration>> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/expirations`, { params: cleanParams(params) });
+    return data;
+  },
+
+  async listReminderLogs(page = 1): Promise<PaginatedResponse<HabilitationReminderLog>> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/reminder-logs`, { params: { page } });
+    return data;
+  },
+
+  async getParameters(): Promise<HabilitationParameters> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/parameters`);
+    return data.data;
+  },
+
+  async saveCourseType(courseType: Partial<HabilitationCourseType>): Promise<HabilitationCourseType> {
+    const { data } = courseType.id
+      ? await authenticatedApi.put(`${ADMIN}/course-types/${courseType.id}`, courseType)
+      : await authenticatedApi.post(`${ADMIN}/course-types`, courseType);
+    return data.data;
+  },
+
+  async deleteCourseType(id: number): Promise<void> {
+    await authenticatedApi.delete(`${ADMIN}/course-types/${id}`);
+  },
+
+  async saveInsurer(insurer: Partial<HabilitationInsurer>): Promise<HabilitationInsurer> {
+    const { data } = insurer.id
+      ? await authenticatedApi.put(`${ADMIN}/insurers/${insurer.id}`, insurer)
+      : await authenticatedApi.post(`${ADMIN}/insurers`, insurer);
+    return data.data;
+  },
+
+  async deleteInsurer(id: number): Promise<void> {
+    await authenticatedApi.delete(`${ADMIN}/insurers/${id}`);
+  },
+
+  async saveMinInsuredAmount(amount: Partial<HabilitationMinInsuredAmount>): Promise<HabilitationMinInsuredAmount> {
+    const { data } = amount.id
+      ? await authenticatedApi.put(`${ADMIN}/min-insured-amounts/${amount.id}`, amount)
+      : await authenticatedApi.post(`${ADMIN}/min-insured-amounts`, amount);
+    return data.data;
+  },
+
+  async deleteMinInsuredAmount(id: number): Promise<void> {
+    await authenticatedApi.delete(`${ADMIN}/min-insured-amounts/${id}`);
+  },
+};
+
+/** Extrae el mensaje de error de una respuesta de la API (validación o error general). */
+export const getHabilitationErrorMessage = (error: unknown, fallback: string): string => {
+  const response = (error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })?.response;
+  const firstValidationError = response?.data?.errors ? Object.values(response.data.errors)[0]?.[0] : undefined;
+  return firstValidationError || response?.data?.message || fallback;
+};
+
+/** Descarga un Blob en el navegador con el nombre indicado. */
+export const downloadBlob = (blob: Blob, fileName: string) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};

@@ -5,7 +5,7 @@
 
 import {
   Users, GraduationCap, BarChart3, Settings, Heart,
-  ClipboardList, Package, MessageSquare, Images, ShieldCheck, FileText, FileSignature, Landmark,
+  ClipboardList, Package, MessageSquare, Images, ShieldCheck, FileText, FileSignature, Landmark, FileCheck2,
 } from 'lucide-react';
 
 export interface ModulePermissions {
@@ -129,6 +129,15 @@ export const MODULES_CONFIG: Record<string, ModuleConfig> = {
         updateStatus: ['wellness_requests.update_status'],
         publishActivity: ['wellness_activity.publish'],
       },
+    },
+  },
+  habilitation: {
+    name: 'Habilitación',
+    href: '/admin/habilitacion',
+    icon: FileCheck2,
+    permissions: {
+      view: ['habilitation.view', 'habilitation.manage'],
+      edit: ['habilitation.manage'],
     },
   },
   wellness: {

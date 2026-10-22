@@ -22,7 +22,8 @@ import {
   CalendarDays,
   CreditCard,
   LogOut,
-  UserPlus
+  UserPlus,
+  FileCheck2
 } from 'lucide-react';
 
 // Definición de categorías (debe coincidir con QuickLinksSection)
@@ -93,6 +94,14 @@ const newServices: Service[] = [
     linkTo: '/servicios/actualizar-datos-personales', 
     category: 'Gestión Personal y Sindical',
     keywords: ['datos', 'personales', 'actualizar', 'cuenta', 'bancaria', 'contacto', 'educacion', 'eps', 'afp', 'informacion']
+  },
+  {
+    icon: FileCheck2,
+    title: 'Documentos de habilitación',
+    description: 'Carga tus certificados de cursos y tus pólizas para mantener al día tus requisitos de habilitación.',
+    linkTo: '/servicios/documentos-habilitacion',
+    category: 'Gestión Personal y Sindical',
+    keywords: ['habilitacion', 'cursos', 'polizas', 'poliza', 'certificado', 'codigo fucsia', 'rcp', 'vencimiento', 'requisitos']
   },
   { 
     icon: Hospital, 

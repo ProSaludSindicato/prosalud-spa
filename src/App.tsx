@@ -28,6 +28,7 @@ import AdminRoleDetailPage from '@/pages/AdminRoleDetailPage';
 import AdminRoleEditPage from '@/pages/AdminRoleEditPage';
 import AdminSolicitudesPage from '@/pages/AdminSolicitudesPage';
 import AdminSolicitudBienestarPage from '@/pages/AdminSolicitudBienestarPage';
+import AdminHabilitacionPage from '@/pages/AdminHabilitacionPage';
 import AdminRegistrarEntregaBienestarPage from '@/pages/AdminRegistrarEntregaBienestarPage';
 import AdminInventarioPage from '@/pages/AdminInventarioPage';
 import AdminBienestarPage from '@/pages/AdminBienestarPage';
@@ -51,6 +52,7 @@ import SolicitudAnualDiferidaPage from '@/pages/SolicitudAnualDiferidaPage';
 import VerificacionPagosPage from '@/pages/VerificacionPagosPage';
 import CertificadoSeguridadSocialPage from '@/pages/CertificadoSeguridadSocialPage';
 import ActualizarDatosPersonalesPage from '@/pages/ActualizarDatosPersonalesPage';
+import DocumentosHabilitacionPage from '@/pages/DocumentosHabilitacionPage';
 import IncapacidadesLicenciasPage from '@/pages/IncapacidadesLicenciasPage';
 import SstPage from '@/pages/SstPage';
 import GaleriaBienestarPage from '@/pages/GaleriaBienestarPage';
@@ -116,6 +118,7 @@ const AppRoutes = () => {
             <Route path="/servicios/consulta-pagos" element={<VerificacionPagosPage />} />
             <Route path="/servicios/certificado-seguridad-social" element={<CertificadoSeguridadSocialPage />} />
             <Route path="/servicios/actualizar-datos-personales" element={<ActualizarDatosPersonalesPage />} />
+            <Route path="/servicios/documentos-habilitacion" element={<DocumentosHabilitacionPage />} />
             <Route path="/servicios/actualizar-cuenta" element={<ActualizarDatosPersonalesPage />} /> {/* Redirect legacy URL */}
             <Route path="/servicios/incapacidades-licencias" element={<IncapacidadesLicenciasPage />} />
             <Route path="/servicios/incapacidad-maternidad" element={<Navigate to="/servicios/incapacidades-licencias" replace />} /> {/* Redirect legacy URL */}
@@ -187,6 +190,14 @@ const AppRoutes = () => {
               } 
             />
             
+            <Route
+              path="/admin/habilitacion"
+              element={
+                <ProtectedRoute requiredPermissions={['habilitation.view', 'habilitation.manage']}>
+                  <AdminHabilitacionPage />
+                </ProtectedRoute>
+              }
+            />
             <Route 
               path="/admin/solicitudes-bienestar" 
               element={

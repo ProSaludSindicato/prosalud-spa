@@ -1,0 +1,169 @@
+export type HabilitationDocumentKind = 'course' | 'policy';
+
+export type HabilitationDocumentStatus =
+  | 'received'
+  | 'processing'
+  | 'pre_validated'
+  | 'needs_review'
+  | 'approved'
+  | 'rejected';
+
+export interface HabilitationValidationIssue {
+  code: string;
+  message: string;
+}
+
+/** Datos extraídos o corregidos de un curso o una póliza. */
+export interface HabilitationDocumentData {
+  course_name?: string | null;
+  course_type_code?: string | null;
+  holder_name?: string | null;
+  holder_document?: string | null;
+  issuer?: string | null;
+  policy_number?: string | null;
+  insurer?: string | null;
+  insurer_canonical?: string | null;
+  insured_name?: string | null;
+  insured_document?: string | null;
+  insured_amount?: number | null;
+  min_insured_amount?: number | null;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  expires_at_calculated?: boolean;
+}
+
+export interface HabilitationDocumentLog {
+  id: number;
+  action: string;
+  from_status: HabilitationDocumentStatus | null;
+  to_status: HabilitationDocumentStatus | null;
+  user: { id: number; name: string } | null;
+  notes: string | null;
+  meta: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface HabilitationDocument {
+  id: number;
+  reference: string;
+  kind: HabilitationDocumentKind;
+  kind_label: string;
+  document_type: string;
+  document_number: string;
+  full_name: string | null;
+  email: string | null;
+  process: string | null;
+  file: { name: string; mime: string; size: number };
+  status: HabilitationDocumentStatus;
+  status_label: string;
+  extraction_status: 'pending' | 'completed' | 'failed';
+  extracted_data: HabilitationDocumentData | null;
+  reviewed_data: HabilitationDocumentData | null;
+  data: HabilitationDocumentData;
+  validation_issues: HabilitationValidationIssue[];
+  rejection_reason: string | null;
+  reviewer?: { id: number; name: string } | null;
+  reviewed_at: string | null;
+  exported_at: string | null;
+  export_batch_id: number | null;
+  logs?: HabilitationDocumentLog[];
+  created_at: string;
+}
+
+/** Vista del documento para el afiliado. */
+export interface HabilitationPublicDocument {
+  id: number;
+  reference: string;
+  kind: HabilitationDocumentKind;
+  kind_label: string;
+  file_name: string;
+  status: 'in_review' | 'approved' | 'rejected';
+  status_label: string;
+  rejection_reason: string | null;
+  created_at: string;
+}
+
+export interface HabilitationCatalog {
+  course_types: Array<{ id: number; name: string; code: string; has_expiration: boolean }>;
+  insurers: Array<{ id: number; name: string }>;
+  max_file_size_kb: number;
+  max_files_per_upload: number;
+}
+
+export interface HabilitationCourseType {
+  id: number;
+  name: string;
+  code: string;
+  aliases: string[] | null;
+  has_expiration: boolean;
+  validity_months: number | null;
+  is_active: boolean;
+}
+
+export interface HabilitationInsurer {
+  id: number;
+  name: string;
+  aliases: string[] | null;
+  is_active: boolean;
+}
+
+export interface HabilitationMinInsuredAmount {
+  id: number;
+  process: string;
+  min_amount: number;
+}
+
+export interface HabilitationParameters {
+  course_types: HabilitationCourseType[];
+  insurers: HabilitationInsurer[];
+  min_insured_amounts: HabilitationMinInsuredAmount[];
+}
+
+export interface HabilitationExpiration {
+  id: number;
+  document_type: string | null;
+  document_number: string;
+  full_name: string | null;
+  email: string | null;
+  kind: HabilitationDocumentKind;
+  kind_label: string;
+  item_name: string;
+  expires_at: string;
+  days_left: number;
+  reminders_sent?: number;
+  synced_at: string | null;
+}
+
+export interface HabilitationReminderLog {
+  id: number;
+  stage: string;
+  recipient: string;
+  status: 'sent' | 'failed';
+  error: string | null;
+  expires_at: string | null;
+  sent_at: string | null;
+  expiration: { document_number: string; full_name: string | null; kind_label: string; item_name: string } | null;
+  created_at: string;
+}
+
+export interface HabilitationExportBatch {
+  id: number;
+  documents_count: number;
+  file_name: string;
+  user: { id: number; name: string } | null;
+  created_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+}
+
+export interface HabilitationDocumentFilters {
+  status?: HabilitationDocumentStatus | '';
+  kind?: HabilitationDocumentKind | '';
+  search?: string;
+  exported?: '0' | '1' | '';
+  page?: number;
+  per_page?: number;
+}
