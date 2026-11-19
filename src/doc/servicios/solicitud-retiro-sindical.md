@@ -29,7 +29,7 @@ Al pertenecer al sindicato como **AFILIADO PARTÍCIPE INDEPENDIENTE AGREMIADO C�
 ### Formato de Retiro (Obligatorio)
 
 1. **Descargar el formato oficial:** Disponible en el formulario web
-2. **Diligenciar completamente:** Llene todos los campos del formato
+2. **Diligenciar completamente:** Llene todos los campos del formato, incluida la fecha de su último turno
 3. **Firmar el documento:** Según corresponda
 4. **Adjuntar el formato:**
    - Tipos permitidos: PDF o Microsoft Word (.pdf, .doc, .docx)
