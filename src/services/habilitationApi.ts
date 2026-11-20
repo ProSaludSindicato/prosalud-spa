@@ -3,6 +3,7 @@ import api, { authenticatedApi } from './api';
 import { getAffiliateSessionToken } from '@/utils/affiliateSessionToken';
 import type {
   HabilitationCatalog,
+  HabilitationComplianceRow,
   HabilitationCourseType,
   HabilitationDocument,
   HabilitationDocumentData,
@@ -11,11 +12,14 @@ import type {
   HabilitationDocumentStatus,
   HabilitationExpiration,
   HabilitationExportBatch,
+  HabilitationHospital,
   HabilitationInsurer,
   HabilitationMinInsuredAmount,
   HabilitationParameters,
   HabilitationPublicDocument,
   HabilitationReminderLog,
+  HabilitationRequirementProfile,
+  HabilitationRequirements,
   PaginatedResponse,
 } from '@/types/habilitation';
 
@@ -38,6 +42,11 @@ export const habilitationPublicApi = {
 
   async getMyDocuments(): Promise<HabilitationPublicDocument[]> {
     const { data } = await api.get('/api/habilitation/my-documents', { headers: affiliateHeaders() });
+    return data.data;
+  },
+
+  async getMyRequirements(): Promise<HabilitationRequirements | null> {
+    const { data } = await api.get('/api/habilitation/my-requirements', { headers: affiliateHeaders() });
     return data.data;
   },
 
@@ -126,6 +135,35 @@ export const habilitationAdminApi = {
   async listReminderLogs(page = 1): Promise<PaginatedResponse<HabilitationReminderLog>> {
     const { data } = await authenticatedApi.get(`${ADMIN}/reminder-logs`, { params: { page } });
     return data;
+  },
+
+  async listCompliance(params: { hospital_id?: number; status?: string; search?: string; page?: number; per_page?: number }): Promise<
+    PaginatedResponse<HabilitationComplianceRow> & { summary: { with_pending: number; unmapped: number } }
+  > {
+    const { data } = await authenticatedApi.get(`${ADMIN}/compliance`, { params: cleanParams(params) });
+    return data;
+  },
+
+  async updateHospital(hospital: Pick<HabilitationHospital, 'id' | 'name' | 'aliases'>): Promise<void> {
+    await authenticatedApi.put(`${ADMIN}/hospitals/${hospital.id}`, { name: hospital.name, aliases: hospital.aliases });
+  },
+
+  async saveProfile(profile: Partial<HabilitationRequirementProfile>): Promise<void> {
+    const payload = {
+      habilitation_hospital_id: profile.habilitation_hospital_id,
+      name: profile.name,
+      process_aliases: profile.process_aliases ?? [],
+      course_prosanet_ids: profile.course_prosanet_ids ?? [],
+    };
+    if (profile.id) {
+      await authenticatedApi.put(`${ADMIN}/profiles/${profile.id}`, payload);
+    } else {
+      await authenticatedApi.post(`${ADMIN}/profiles`, payload);
+    }
+  },
+
+  async deleteProfile(id: number): Promise<void> {
+    await authenticatedApi.delete(`${ADMIN}/profiles/${id}`);
   },
 
   async getParameters(): Promise<HabilitationParameters> {

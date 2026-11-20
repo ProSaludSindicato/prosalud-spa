@@ -15,8 +15,11 @@ export interface HabilitationValidationIssue {
 
 /** Datos extraídos o corregidos de un curso o una póliza. */
 export interface HabilitationDocumentData {
+  course_prosanet_id?: number | null;
   course_name?: string | null;
+  course_name_catalog?: string | null;
   course_type_code?: string | null;
+  hours?: number | null;
   holder_name?: string | null;
   holder_document?: string | null;
   issuer?: string | null;
@@ -26,7 +29,12 @@ export interface HabilitationDocumentData {
   insured_name?: string | null;
   insured_document?: string | null;
   insured_amount?: number | null;
+  insured_amount_smmlv?: number | null;
+  amount_unit?: 'COP' | 'SMMLV' | null;
   min_insured_amount?: number | null;
+  valid_from?: string | null;
+  valid_until?: string | null;
+  profession?: string | null;
   issued_at?: string | null;
   expires_at?: string | null;
   expires_at_calculated?: boolean;
@@ -53,6 +61,7 @@ export interface HabilitationDocument {
   full_name: string | null;
   email: string | null;
   process: string | null;
+  hospital?: string | null;
   file: { name: string; mime: string; size: number };
   status: HabilitationDocumentStatus;
   status_label: string;
@@ -84,7 +93,7 @@ export interface HabilitationPublicDocument {
 }
 
 export interface HabilitationCatalog {
-  course_types: Array<{ id: number; name: string; code: string; has_expiration: boolean }>;
+  course_types: Array<{ id: number; prosanet_id: number | null; name: string; code: string; has_expiration: boolean }>;
   insurers: Array<{ id: number; name: string }>;
   max_file_size_kb: number;
   max_files_per_upload: number;
@@ -92,6 +101,7 @@ export interface HabilitationCatalog {
 
 export interface HabilitationCourseType {
   id: number;
+  prosanet_id: number | null;
   name: string;
   code: string;
   aliases: string[] | null;
@@ -113,10 +123,55 @@ export interface HabilitationMinInsuredAmount {
   min_amount: number;
 }
 
+export interface HabilitationRequirementProfile {
+  id: number;
+  habilitation_hospital_id: number;
+  name: string;
+  process_aliases: string[];
+  course_prosanet_ids: number[];
+}
+
+export interface HabilitationHospital {
+  id: number;
+  name: string;
+  aliases: string[];
+  profiles: HabilitationRequirementProfile[];
+}
+
 export interface HabilitationParameters {
   course_types: HabilitationCourseType[];
   insurers: HabilitationInsurer[];
   min_insured_amounts: HabilitationMinInsuredAmount[];
+  hospitals: HabilitationHospital[];
+}
+
+export type HabilitationRequirementStatus = 'valid' | 'expiring' | 'expired' | 'missing' | 'no_expiration_registered';
+
+export interface HabilitationRequirementItem {
+  course_prosanet_id: number | null;
+  course_name: string;
+  status: HabilitationRequirementStatus;
+  expires_at: string | null;
+  source: 'prosanet' | 'platform' | null;
+}
+
+export interface HabilitationRequirements {
+  profile: { id: number; name: string; hospital: string } | null;
+  items: HabilitationRequirementItem[];
+  required: number;
+  compliant: number;
+  percent: number | null;
+}
+
+export interface HabilitationComplianceRow extends HabilitationRequirements {
+  document_type: string | null;
+  document_number: string;
+  full_name: string | null;
+  email: string | null;
+  hospital: string | null;
+  process: string | null;
+  synced_at: string | null;
+  pending: number;
 }
 
 export interface HabilitationExpiration {

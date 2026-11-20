@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CalendarClock, FileCheck2, FileSpreadsheet, SlidersHorizontal } from 'lucide-react';
+import { CalendarClock, FileCheck2, FileSpreadsheet, ListChecks, SlidersHorizontal } from 'lucide-react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePermissions } from '@/hooks/usePermissions';
+import HabilitationComplianceTab from '@/components/admin/habilitacion/HabilitationComplianceTab';
 import HabilitationDocumentsTab from '@/components/admin/habilitacion/HabilitationDocumentsTab';
 import HabilitationExportsTab from '@/components/admin/habilitacion/HabilitationExportsTab';
 import HabilitationExpirationsTab from '@/components/admin/habilitacion/HabilitationExpirationsTab';
@@ -28,6 +29,7 @@ export default function AdminHabilitacionPage() {
           <TabsList className="flex h-auto flex-wrap justify-start gap-1">
             <TabsTrigger value="documents" className="gap-2"><FileCheck2 className="h-4 w-4" /> Documentos</TabsTrigger>
             <TabsTrigger value="exports" className="gap-2"><FileSpreadsheet className="h-4 w-4" /> Exportar a ProSanet</TabsTrigger>
+            <TabsTrigger value="compliance" className="gap-2"><ListChecks className="h-4 w-4" /> Cumplimiento</TabsTrigger>
             <TabsTrigger value="expirations" className="gap-2"><CalendarClock className="h-4 w-4" /> Vencimientos y recordatorios</TabsTrigger>
             <TabsTrigger value="parameters" className="gap-2"><SlidersHorizontal className="h-4 w-4" /> Parámetros</TabsTrigger>
           </TabsList>
@@ -37,6 +39,9 @@ export default function AdminHabilitacionPage() {
           </TabsContent>
           <TabsContent value="exports">
             <HabilitationExportsTab canManage={canManage} refreshKey={exportsRefreshKey} />
+          </TabsContent>
+          <TabsContent value="compliance">
+            <HabilitationComplianceTab />
           </TabsContent>
           <TabsContent value="expirations">
             <HabilitationExpirationsTab />

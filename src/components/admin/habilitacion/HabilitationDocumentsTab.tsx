@@ -152,7 +152,7 @@ const HabilitationDocumentsTab: React.FC<HabilitationDocumentsTabProps> = ({ can
                       </TableCell>
                       <TableCell>{document.kind_label}</TableCell>
                       <TableCell className="max-w-[220px] truncate">
-                        {document.kind === 'course' ? document.data.course_name : document.data.insurer_canonical ?? document.data.insurer}
+                        {document.kind === 'course' ? document.data.course_name_catalog ?? document.data.course_name : document.data.insurer_canonical ?? document.data.insurer}
                         {!document.data.course_name && !document.data.insurer && <span className="text-slate-400">—</span>}
                       </TableCell>
                       <TableCell>

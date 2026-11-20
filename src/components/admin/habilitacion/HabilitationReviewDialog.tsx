@@ -8,8 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
+import { getHabilitationErrorMessage, habilitationAdminApi, habilitationPublicApi } from '@/services/habilitationApi';
 import {
   HABILITATION_LOG_ACTIONS,
   HABILITATION_STATUS_STYLES,
@@ -21,14 +22,16 @@ import type { HabilitationDocument, HabilitationDocumentData } from '@/types/hab
 interface FieldConfig {
   key: keyof HabilitationDocumentData;
   label: string;
-  type?: 'text' | 'date' | 'number';
+  type?: 'text' | 'date' | 'number' | 'course';
+  wide?: boolean;
 }
 
 const COURSE_FIELDS: FieldConfig[] = [
-  { key: 'course_name', label: 'Curso' },
+  { key: 'course_prosanet_id', label: 'Curso (catálogo ProSanet)', type: 'course', wide: true },
   { key: 'holder_name', label: 'Nombre del titular' },
   { key: 'holder_document', label: 'Documento del titular' },
   { key: 'issuer', label: 'Entidad que certifica' },
+  { key: 'hours', label: 'Intensidad (horas)', type: 'number' },
   { key: 'issued_at', label: 'Fecha de expedición', type: 'date' },
   { key: 'expires_at', label: 'Fecha de vencimiento', type: 'date' },
 ];
@@ -39,9 +42,13 @@ const POLICY_FIELDS: FieldConfig[] = [
   { key: 'insured_name', label: 'Nombre del asegurado' },
   { key: 'insured_document', label: 'Documento del asegurado' },
   { key: 'insured_amount', label: 'Monto asegurado (COP)', type: 'number' },
+  { key: 'profession', label: 'Profesión u oficio' },
+  { key: 'valid_from', label: 'Vigencia desde', type: 'date' },
+  { key: 'valid_until', label: 'Vigencia hasta', type: 'date' },
   { key: 'issued_at', label: 'Fecha de expedición', type: 'date' },
-  { key: 'expires_at', label: 'Fecha de vencimiento', type: 'date' },
 ];
+
+const NUMERIC_FIELDS: Array<keyof HabilitationDocumentData> = ['course_prosanet_id', 'hours', 'insured_amount'];
 
 interface HabilitationReviewDialogProps {
   documentId: number | null;
@@ -57,6 +64,20 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
   const [rejectReason, setRejectReason] = useState('');
   const [showReject, setShowReject] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [courseOptions, setCourseOptions] = useState<Array<{ prosanet_id: number; name: string }>>([]);
+
+  useEffect(() => {
+    habilitationPublicApi
+      .getCatalog()
+      .then((catalog) =>
+        setCourseOptions(
+          catalog.course_types
+            .filter((course): course is typeof course & { prosanet_id: number } => course.prosanet_id !== null)
+            .map((course) => ({ prosanet_id: course.prosanet_id, name: course.name }))
+        )
+      )
+      .catch(() => setCourseOptions([]));
+  }, []);
 
   useEffect(() => {
     if (documentId === null) return;
@@ -93,7 +114,7 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
   const isImage = document?.file.mime.startsWith('image/');
 
   const hasChanges = useMemo(
-    () => fields.some((field) => (form[field.key] ?? '') !== (document?.data?.[field.key] ?? '')),
+    () => fields.some((field) => String(form[field.key] ?? '') !== String(document?.data?.[field.key] ?? '')),
     [fields, form, document]
   );
 
@@ -119,8 +140,8 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
     const payload = Object.fromEntries(
       fields.map((field) => {
         const value = form[field.key];
-        if (value === '' || value === undefined) return [field.key, null];
-        return [field.key, field.type === 'number' ? Number(value) : value];
+        if (value === '' || value === undefined || value === null) return [field.key, null];
+        return [field.key, NUMERIC_FIELDS.includes(field.key) ? Number(value) : value];
       })
     ) as HabilitationDocumentData;
 
@@ -152,6 +173,7 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
             <DialogDescription>
               {document.full_name} · {document.document_type} {document.document_number}
               {document.process ? ` · ${document.process}` : ''}
+              {document.hospital ? ` · ${document.hospital}` : ''}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -194,15 +216,37 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <div key={field.key} className="space-y-1.5">
+                  <div key={field.key} className={field.wide ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
                     <Label htmlFor={`field-${field.key}`} className="text-xs text-slate-600">{field.label}</Label>
-                    <Input
-                      id={`field-${field.key}`}
-                      type={field.type ?? 'text'}
-                      value={(form[field.key] as string | number | null | undefined) ?? ''}
-                      onChange={(event) => setForm((current) => ({ ...current, [field.key]: event.target.value }))}
-                      disabled={!canManage || !isReviewable}
-                    />
+                    {field.type === 'course' ? (
+                      <>
+                        <Select
+                          value={form.course_prosanet_id ? String(form.course_prosanet_id) : undefined}
+                          onValueChange={(value) => setForm((current) => ({ ...current, course_prosanet_id: Number(value) }))}
+                          disabled={!canManage || !isReviewable}
+                        >
+                          <SelectTrigger id={`field-${field.key}`}><SelectValue placeholder="Selecciona el curso del catálogo" /></SelectTrigger>
+                          <SelectContent className="max-h-72">
+                            {courseOptions.map((course) => (
+                              <SelectItem key={course.prosanet_id} value={String(course.prosanet_id)}>
+                                {course.prosanet_id}: {course.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {document.data.course_name && (
+                          <p className="text-xs text-slate-500">En el certificado: “{document.data.course_name}”</p>
+                        )}
+                      </>
+                    ) : (
+                      <Input
+                        id={`field-${field.key}`}
+                        type={field.type ?? 'text'}
+                        value={(form[field.key] as string | number | null | undefined) ?? ''}
+                        onChange={(event) => setForm((current) => ({ ...current, [field.key]: event.target.value }))}
+                        disabled={!canManage || !isReviewable}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -210,6 +254,7 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
               {document.kind === 'policy' && (
                 <p className="text-xs text-slate-500">
                   Monto mínimo para el proceso: <span className="font-medium">{formatCop(document.data.min_insured_amount)}</span>
+                  {document.data.insured_amount_smmlv ? ` · En el documento: ${document.data.insured_amount_smmlv} SMMLV` : ''}
                   {document.data.insurer_canonical ? ` · Aseguradora del catálogo: ${document.data.insurer_canonical}` : ''}
                 </p>
               )}

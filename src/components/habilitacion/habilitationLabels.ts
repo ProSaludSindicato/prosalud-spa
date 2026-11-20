@@ -1,4 +1,4 @@
-import type { HabilitationDocumentStatus } from '@/types/habilitation';
+import type { HabilitationDocumentStatus, HabilitationRequirementStatus } from '@/types/habilitation';
 
 type DisplayStatus = HabilitationDocumentStatus | 'in_review';
 
@@ -48,3 +48,15 @@ export const formatDateTime = (value?: string | null): string =>
   value
     ? new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
     : '—';
+
+export const REQUIREMENT_STATUS: Record<HabilitationRequirementStatus, { label: string; className: string }> = {
+  valid: { label: 'Vigente', className: 'bg-green-100 text-green-800 border-green-200' },
+  expiring: { label: 'Por vencer', className: 'bg-amber-100 text-amber-800 border-amber-200' },
+  expired: { label: 'Vencido', className: 'bg-red-100 text-red-800 border-red-200' },
+  missing: { label: 'Sin registrar', className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  no_expiration_registered: { label: 'Registrado sin vencimiento', className: 'bg-sky-50 text-sky-800 border-sky-200' },
+};
+
+/** Nombre de curso de ProSanet (en mayúsculas) con formato de título para mostrar. */
+export const formatCourseName = (name: string): string =>
+  name.toLowerCase().replace(/(^|\s|\()([a-záéíóúñ])/g, (_, prefix: string, letter: string) => prefix + letter.toUpperCase());

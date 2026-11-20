@@ -25,8 +25,9 @@ import { Label } from '@/components/ui/label';
 import { useAfiliadoAuth } from '@/context/AfiliadoAuthContext';
 import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationPublicApi } from '@/services/habilitationApi';
-import { HABILITATION_STATUS_STYLES, formatDate } from '@/components/habilitacion/habilitationLabels';
-import type { HabilitationCatalog, HabilitationDocumentKind, HabilitationPublicDocument } from '@/types/habilitation';
+import { HABILITATION_STATUS_STYLES, REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/habilitacion/habilitationLabels';
+import { Progress } from '@/components/ui/progress';
+import type { HabilitationCatalog, HabilitationDocumentKind, HabilitationPublicDocument, HabilitationRequirements } from '@/types/habilitation';
 
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -58,6 +59,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
   const [email, setEmail] = useState(afiliado?.correo_personal ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requirements, setRequirements] = useState<HabilitationRequirements | null>(null);
 
   const fullName = useMemo(
     () => [afiliado?.nombres, afiliado?.apellidos].filter(Boolean).join(' ').trim(),
@@ -79,6 +81,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
 
   useEffect(() => {
     habilitationPublicApi.getCatalog().then(setCatalog).catch(() => setCatalog(null));
+    habilitationPublicApi.getMyRequirements().then(setRequirements).catch(() => setRequirements(null));
     loadDocuments();
   }, [loadDocuments]);
 
@@ -177,6 +180,43 @@ const DocumentosHabilitacionContent: React.FC = () => {
             </ul>
           </AlertDescription>
         </Alert>
+
+        {requirements?.profile && (
+          <Card className="border-slate-200 shadow-sm">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle className="text-lg">Tus requisitos de habilitación</CardTitle>
+                <CardDescription>
+                  Cursos obligatorios para tu cargo ({requirements.profile.name}, {requirements.profile.hospital}) según nuestros registros.
+                </CardDescription>
+              </div>
+              <div className="w-full sm:w-56">
+                <Progress value={requirements.percent ?? 0} className="h-2" />
+                <p className="mt-1 text-xs text-slate-600">
+                  {requirements.compliant} de {requirements.required} al día
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {requirements.items.map((item) => (
+                  <li key={item.course_prosanet_id ?? item.course_name} className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-sm text-slate-800">{formatCourseName(item.course_name)}</p>
+                      {item.expires_at && <p className="text-xs text-slate-500">Vence {formatDate(item.expires_at)}</p>}
+                    </div>
+                    <Badge variant="outline" className={cn('shrink-0', REQUIREMENT_STATUS[item.status].className)}>
+                      {REQUIREMENT_STATUS[item.status].label}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-slate-500">
+                Si un curso aparece sin registrar o vencido y ya lo tienes, carga el certificado abajo. Los documentos en revisión se reflejan cuando son aprobados.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Card className="border-slate-200 shadow-sm">

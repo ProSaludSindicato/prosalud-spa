@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
 import { formatCop } from '@/components/habilitacion/habilitationLabels';
+import HabilitationProfilesSection from './HabilitationProfilesSection';
 import type {
   HabilitationCourseType,
   HabilitationInsurer,
@@ -110,8 +111,8 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
       <Card className="border-none shadow-sm">
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle className="text-lg">Cursos de habilitación</CardTitle>
-            <CardDescription>Nombres y alias que se reconocen en los certificados, y su vigencia.</CardDescription>
+            <CardTitle className="text-lg">Cursos de habilitación (catálogo ProSanet)</CardTitle>
+            <CardDescription>El ID es el que se usa en la importación a ProSanet. Los alias ayudan a reconocer certificados con otro nombre.</CardDescription>
           </div>
           {canManage && (
             <Button size="sm" className="gap-1" onClick={() => openEditor({ type: 'course', value: { has_expiration: true, is_active: true } })}>
@@ -123,8 +124,8 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>ID ProSanet</TableHead>
                 <TableHead>Curso</TableHead>
-                <TableHead>Código</TableHead>
                 <TableHead>Alias</TableHead>
                 <TableHead>Vigencia</TableHead>
                 <TableHead>Estado</TableHead>
@@ -134,8 +135,8 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
             <TableBody>
               {parameters.course_types.map((course) => (
                 <TableRow key={course.id}>
+                  <TableCell className="font-mono text-xs">{course.prosanet_id ?? '—'}</TableCell>
                   <TableCell className="font-medium">{course.name}</TableCell>
-                  <TableCell className="font-mono text-xs">{course.code}</TableCell>
                   <TableCell className="max-w-[260px] text-xs text-slate-600">{aliasesToText(course.aliases) || '—'}</TableCell>
                   <TableCell>{course.has_expiration ? (course.validity_months ? `${course.validity_months} meses` : 'Según certificado') : 'Sin vencimiento'}</TableCell>
                   <TableCell><Badge variant={course.is_active ? 'default' : 'secondary'}>{course.is_active ? 'Activo' : 'Inactivo'}</Badge></TableCell>
@@ -146,6 +147,8 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
           </Table>
         </CardContent>
       </Card>
+
+      <HabilitationProfilesSection hospitals={parameters.hospitals} courseTypes={parameters.course_types} canManage={canManage} onChanged={load} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="border-none shadow-sm">
@@ -234,6 +237,10 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
               <div className="space-y-1.5">
                 <Label htmlFor="course-name">Nombre</Label>
                 <Input id="course-name" value={editor.value.name ?? ''} onChange={(event) => updateValue({ name: event.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="course-prosanet">ID en ProSanet</Label>
+                <Input id="course-prosanet" type="number" min={1} value={editor.value.prosanet_id ?? ''} onChange={(event) => updateValue({ prosanet_id: event.target.value ? Number(event.target.value) : null })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="course-code">Código</Label>
