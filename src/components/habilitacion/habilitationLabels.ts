@@ -1,4 +1,4 @@
-import type { HabilitationDocumentStatus, HabilitationRequirementStatus } from '@/types/habilitation';
+import type { HabilitationChecklistItem, HabilitationDocumentStatus, HabilitationRequirementStatus } from '@/types/habilitation';
 
 type DisplayStatus = HabilitationDocumentStatus | 'in_review';
 
@@ -60,3 +60,29 @@ export const REQUIREMENT_STATUS: Record<HabilitationRequirementStatus, { label: 
 /** Nombre de curso de ProSanet (en mayúsculas) con formato de título para mostrar. */
 export const formatCourseName = (name: string): string =>
   name.toLowerCase().replace(/(^|\s|\()([a-záéíóúñ])/g, (_, prefix: string, letter: string) => prefix + letter.toUpperCase());
+
+export const matchesSearch = (search: string, ...values: Array<string | number | null | undefined>) => {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const needle = normalize(search.trim());
+  return needle === '' || values.some((value) => value !== null && value !== undefined && normalize(String(value)).includes(needle));
+};
+
+export type ChecklistSectionKey = 'in_review' | 'missing' | 'compliant';
+
+const IN_REVIEW_DOCUMENT_STATUSES: Array<HabilitationDocumentStatus | null> = ['received', 'processing', 'pre_validated', 'needs_review'];
+
+/** Agrupa los requisitos del afiliado en: con documento por revisar (nuevo o renovación), faltantes (o vencidos) y cumplidos. */
+export const buildChecklistSections = (
+  items: HabilitationChecklistItem[]
+): Array<{ key: ChecklistSectionKey; title: string; items: HabilitationChecklistItem[] }> => {
+  const isPending = (item: HabilitationChecklistItem) => item.status === 'missing' || item.status === 'expired';
+  const inReview = items.filter((item) => IN_REVIEW_DOCUMENT_STATUSES.includes(item.document_status));
+  const missing = items.filter((item) => isPending(item) && !inReview.includes(item));
+  const compliant = items.filter((item) => !isPending(item) && !inReview.includes(item));
+
+  return [
+    { key: 'in_review' as const, title: 'Por revisar', items: inReview },
+    { key: 'missing' as const, title: 'Faltan', items: missing },
+    { key: 'compliant' as const, title: 'Cumple', items: compliant },
+  ].filter((section) => section.items.length > 0);
+};

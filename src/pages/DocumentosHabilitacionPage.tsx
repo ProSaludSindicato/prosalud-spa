@@ -5,13 +5,17 @@ import {
   AlertCircle,
   BookOpenCheck,
   CheckCircle2,
+  Clock,
   FileCheck2,
   FileUp,
   Home,
   Loader2,
+  Mail,
+  RotateCw,
   ShieldCheck,
   Trash2,
   Upload,
+  XCircle,
 } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import RequireAfiliadoDataUpdateAuth from '@/components/auth/RequireAfiliadoDataUpdateAuth';
@@ -20,53 +24,65 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAfiliadoAuth } from '@/context/AfiliadoAuthContext';
 import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationPublicApi } from '@/services/habilitationApi';
 import { HABILITATION_STATUS_STYLES, REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/habilitacion/habilitationLabels';
 import { Progress } from '@/components/ui/progress';
-import type { HabilitationCatalog, HabilitationDocumentKind, HabilitationPublicDocument, HabilitationRequirements } from '@/types/habilitation';
+import type {
+  HabilitationAffiliateContact,
+  HabilitationCatalog,
+  HabilitationDocumentKind,
+  HabilitationPublicDocument,
+  HabilitationRequirements,
+} from '@/types/habilitation';
 
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
-const KIND_OPTIONS: Array<{ value: HabilitationDocumentKind; title: string; description: string; icon: typeof BookOpenCheck }> = [
-  {
-    value: 'course',
-    title: 'Curso',
-    description: 'Certificados como Código Fucsia, RCP o soporte vital, con su fecha de expedición y vencimiento.',
-    icon: BookOpenCheck,
-  },
-  {
-    value: 'policy',
-    title: 'Póliza',
-    description: 'Póliza de responsabilidad civil con el monto asegurado y su vigencia.',
-    icon: ShieldCheck,
-  },
+const KIND_OPTIONS: Array<{ value: HabilitationDocumentKind; title: string; icon: typeof BookOpenCheck }> = [
+  { value: 'course', title: 'Curso', icon: BookOpenCheck },
+  { value: 'policy', title: 'Póliza', icon: ShieldCheck },
 ];
+
+const POLICY_FILENAME_HINTS = ['poliza', 'responsabilidad civil', 'fepasde', 'seguro', 'aseguradora'];
+
+/** Sugiere el tipo a partir del nombre del archivo; el afiliado puede cambiarlo antes de enviar. */
+const guessKindFromFileName = (fileName: string): HabilitationDocumentKind => {
+  const normalized = fileName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return POLICY_FILENAME_HINTS.some((hint) => normalized.includes(hint)) ? 'policy' : 'course';
+};
+
+const DATA_UPDATE_PATH = '/servicios/actualizar-datos-personales';
+
+type QueueStatus = 'pending' | 'uploading' | 'done' | 'error';
+
+interface QueuedFile {
+  id: string;
+  file: File;
+  kind: HabilitationDocumentKind;
+  status: QueueStatus;
+  error?: string;
+}
 
 const formatFileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
 
 const DocumentosHabilitacionContent: React.FC = () => {
-  const { afiliado } = useAfiliadoAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [catalog, setCatalog] = useState<HabilitationCatalog | null>(null);
+  const [contact, setContact] = useState<HabilitationAffiliateContact | null>(null);
   const [documents, setDocuments] = useState<HabilitationPublicDocument[]>([]);
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
-  const [kind, setKind] = useState<HabilitationDocumentKind>('course');
-  const [email, setEmail] = useState(afiliado?.correo_personal ?? '');
-  const [files, setFiles] = useState<File[]>([]);
+  const [queue, setQueue] = useState<QueuedFile[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requirements, setRequirements] = useState<HabilitationRequirements | null>(null);
 
-  const fullName = useMemo(
-    () => [afiliado?.nombres, afiliado?.apellidos].filter(Boolean).join(' ').trim(),
-    [afiliado?.nombres, afiliado?.apellidos]
-  );
-  const maxFiles = catalog?.max_files_per_upload ?? 5;
+  const maxFiles = catalog?.max_files_per_submission ?? 20;
   const maxFileSizeKb = catalog?.max_file_size_kb ?? 10240;
+  const doneCount = queue.filter((item) => item.status === 'done').length;
+  const pendingCount = queue.filter((item) => item.status === 'pending' || item.status === 'error').length;
+  const errorCount = queue.filter((item) => item.status === 'error').length;
+  const progress = useMemo(() => (queue.length ? Math.round((doneCount * 100) / queue.length) : 0), [doneCount, queue.length]);
 
   const loadDocuments = useCallback(async () => {
     setIsLoadingDocuments(true);
@@ -81,6 +97,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
 
   useEffect(() => {
     habilitationPublicApi.getCatalog().then(setCatalog).catch(() => setCatalog(null));
+    habilitationPublicApi.getMe().then(setContact).catch(() => setContact(null));
     habilitationPublicApi.getMyRequirements().then(setRequirements).catch(() => setRequirements(null));
     loadDocuments();
   }, [loadDocuments]);
@@ -88,21 +105,22 @@ const DocumentosHabilitacionContent: React.FC = () => {
   const addFiles = (selected: FileList | null) => {
     if (!selected) return;
 
-    const valid: File[] = [];
+    const valid: QueuedFile[] = [];
     Array.from(selected).forEach((file) => {
       if (!ACCEPTED_TYPES.includes(file.type)) {
         toast.error(`${file.name}: solo se permiten archivos PDF, JPG o PNG.`);
       } else if (file.size > maxFileSizeKb * 1024) {
         toast.error(`${file.name}: supera el tamaño máximo de ${Math.round(maxFileSizeKb / 1024)} MB.`);
       } else {
-        valid.push(file);
+        valid.push({ id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`, file, kind: guessKindFromFileName(file.name), status: 'pending' });
       }
     });
 
-    setFiles((current) => {
-      const merged = [...current, ...valid];
+    setQueue((current) => {
+      const remaining = current.filter((item) => item.status !== 'done');
+      const merged = [...remaining, ...valid];
       if (merged.length > maxFiles) {
-        toast.error(`Puedes adjuntar máximo ${maxFiles} documentos por envío.`);
+        toast.error(`Puedes preparar hasta ${maxFiles} archivos por envío. Envía estos y luego agrega los demás.`);
       }
       return merged.slice(0, maxFiles);
     });
@@ -110,28 +128,42 @@ const DocumentosHabilitacionContent: React.FC = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const updateItem = (id: string, patch: Partial<QueuedFile>) =>
+    setQueue((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (files.length === 0) {
+    const toSend = queue.filter((item) => item.status === 'pending' || item.status === 'error');
+    if (toSend.length === 0) {
       toast.error('Adjunta al menos un documento.');
-      return;
-    }
-    if (!email.trim()) {
-      toast.error('Indica un correo electrónico para informarte el resultado.');
       return;
     }
 
     setIsSubmitting(true);
-    try {
-      const result = await habilitationPublicApi.uploadDocuments({ kind, fullName, email: email.trim(), files });
-      toast.success(result.message);
-      setFiles([]);
+    let sent = 0;
+    for (const item of toSend) {
+      updateItem(item.id, { status: 'uploading', error: undefined });
+      try {
+        await habilitationPublicApi.uploadDocument(item.kind, item.file);
+        updateItem(item.id, { status: 'done' });
+        sent += 1;
+      } catch (error) {
+        updateItem(item.id, { status: 'error', error: getHabilitationErrorMessage(error, 'No se pudo enviar. Intenta nuevamente.') });
+      }
+    }
+    setIsSubmitting(false);
+
+    if (sent > 0) {
+      toast.success(
+        `${sent === 1 ? 'Recibimos tu documento' : `Recibimos ${sent} documentos`}. ${
+          contact?.has_email ? 'Te informaremos por correo el resultado de la revisión.' : 'Consulta el resultado en esta página.'
+        }`
+      );
       await loadDocuments();
-    } catch (error) {
-      toast.error(getHabilitationErrorMessage(error, 'No fue posible enviar tus documentos. Intenta nuevamente.'));
-    } finally {
-      setIsSubmitting(false);
+    }
+    if (sent < toSend.length) {
+      toast.error(`${toSend.length - sent} archivo(s) no se pudieron enviar. Revisa la lista y usa "Reintentar".`);
     }
   };
 
@@ -191,7 +223,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
                 </CardDescription>
               </div>
               <div className="w-full sm:w-56">
-                <Progress value={requirements.percent ?? 0} className="h-2" />
+                <Progress value={requirements.percent ?? 0} className="h-2 bg-slate-200" indicatorClassName="bg-emerald-600" />
                 <p className="mt-1 text-xs text-slate-600">
                   {requirements.compliant} de {requirements.required} al día
                 </p>
@@ -222,56 +254,46 @@ const DocumentosHabilitacionContent: React.FC = () => {
           <Card className="border-slate-200 shadow-sm">
             <CardHeader>
               <CardTitle className="text-lg">Cargar documentos</CardTitle>
-              <CardDescription>Selecciona el tipo de documento y adjunta los archivos.</CardDescription>
+              <CardDescription>
+                Agrega tus certificados de cursos y pólizas, revisa que cada archivo tenga el tipo correcto y envíalos. Si tienes más de{' '}
+                {maxFiles}, envía este grupo y luego agrega los demás.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="space-y-3">
-                  <Label>Tipo de documento</Label>
-                  <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
-                    {KIND_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      const selected = kind === option.value;
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => setKind(option.value)}
-                          className={cn(
-                            'flex gap-3 rounded-xl border p-4 text-left transition-colors',
-                            selected
-                              ? 'border-primary-prosalud bg-primary-prosalud/5 ring-1 ring-primary-prosalud'
-                              : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                          )}
-                        >
-                          <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', selected ? 'text-primary-prosalud' : 'text-slate-500')} />
-                          <span>
-                            <span className="block font-semibold text-slate-900">{option.title}</span>
-                            <span className="mt-1 block text-xs leading-relaxed text-slate-600">{option.description}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="habilitation-name">Nombre</Label>
-                    <Input id="habilitation-name" value={fullName} disabled />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="habilitation-email">Correo para notificaciones</Label>
-                    <Input
-                      id="habilitation-email"
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="tucorreo@ejemplo.com"
-                      required
-                    />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <Mail className="mt-0.5 h-5 w-5 shrink-0 text-primary-prosalud" />
+                    <div className="min-w-0 space-y-1 text-sm">
+                      {contact === null ? (
+                        <p className="text-slate-500">Consultando tus datos de contacto…</p>
+                      ) : contact.has_email ? (
+                        <>
+                          <p className="text-slate-700">
+                            Te informaremos el resultado a <span className="font-medium text-slate-900">{contact.email_masked}</span>, el correo registrado en
+                            ProSalud.
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            ¿Ya no usas este correo?{' '}
+                            <Link to={DATA_UPDATE_PATH} className="font-medium text-primary-prosalud underline-offset-2 hover:underline">
+                              Solicita la actualización de tus datos
+                            </Link>
+                            .
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium text-amber-800">No tenemos un correo registrado para notificarte.</p>
+                          <p className="text-xs text-slate-600">
+                            Puedes enviar tus documentos y consultar el resultado en esta página. Para recibir avisos por correo,{' '}
+                            <Link to={DATA_UPDATE_PATH} className="font-medium text-primary-prosalud underline-offset-2 hover:underline">
+                              solicita la actualización de tus datos
+                            </Link>
+                            .
+                          </p>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -289,7 +311,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
                     <FileUp className="h-8 w-8 text-primary-prosalud" />
                     <span className="text-sm font-medium text-slate-800">Arrastra tus archivos o haz clic para seleccionarlos</span>
                     <span className="text-xs text-slate-500">
-                      PDF, JPG o PNG · máximo {Math.round(maxFileSizeKb / 1024)} MB por archivo · hasta {maxFiles} archivos
+                      PDF, JPG o PNG · máximo {Math.round(maxFileSizeKb / 1024)} MB por archivo · hasta {maxFiles} archivos por envío
                     </span>
                   </label>
                   <input
@@ -302,32 +324,103 @@ const DocumentosHabilitacionContent: React.FC = () => {
                     onChange={(event) => addFiles(event.target.files)}
                   />
 
-                  {files.length > 0 && (
-                    <ul className="divide-y rounded-lg border">
-                      {files.map((file, index) => (
-                        <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                          <span className="min-w-0 truncate">{file.name}</span>
-                          <span className="flex shrink-0 items-center gap-3 text-xs text-slate-500">
-                            {formatFileSize(file.size)}
-                            <button
-                              type="button"
-                              onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
-                              className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                              aria-label={`Quitar ${file.name}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                  {queue.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
+                        <span>
+                          Indica si cada archivo es curso o póliza · {queue.length} de {maxFiles} archivos
+                          {doneCount > 0 && ` · ${doneCount} enviados`}
+                          {errorCount > 0 && ` · ${errorCount} con error`}
+                        </span>
+                        {!isSubmitting && doneCount > 0 && (
+                          <button
+                            type="button"
+                            className="font-medium text-primary-prosalud hover:underline"
+                            onClick={() => setQueue((current) => current.filter((item) => item.status !== 'done'))}
+                          >
+                            Limpiar enviados
+                          </button>
+                        )}
+                      </div>
+                      {(isSubmitting || doneCount > 0) && <Progress value={progress} className="h-1.5 bg-slate-200" indicatorClassName="bg-emerald-600" />}
+                      <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+                        {queue.map((item) => (
+                          <li key={item.id} className="flex flex-col gap-2 px-3 py-2 text-sm sm:flex-row sm:items-center">
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              {item.status === 'done' ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Enviado" />
+                              ) : item.status === 'uploading' ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary-prosalud" aria-label="Enviando" />
+                              ) : item.status === 'error' ? (
+                                <XCircle className="h-4 w-4 shrink-0 text-red-600" aria-label="Error" />
+                              ) : (
+                                <Clock className="h-4 w-4 shrink-0 text-slate-400" aria-label="Pendiente" />
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-slate-800" title={item.file.name}>{item.file.name}</p>
+                                <p className={cn('text-xs', item.status === 'error' ? 'text-red-600' : 'text-slate-500')}>
+                                  {item.status === 'error' ? item.error : `${formatFileSize(item.file.size)}${item.status === 'done' ? ' · enviado' : ''}`}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+                              <div className="inline-flex rounded-md border border-slate-200 p-0.5 text-xs" role="radiogroup" aria-label={`Tipo de ${item.file.name}`}>
+                                {KIND_OPTIONS.map(({ value, title, icon: Icon }) => (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={item.kind === value}
+                                    disabled={item.status === 'done' || item.status === 'uploading'}
+                                    onClick={() => updateItem(item.id, { kind: value })}
+                                    className={cn(
+                                      'inline-flex items-center gap-1 rounded px-2 py-1 transition-colors disabled:cursor-not-allowed',
+                                      item.kind === value ? 'bg-primary-prosalud text-white' : 'text-slate-600 hover:bg-slate-100'
+                                    )}
+                                  >
+                                    <Icon className="h-3.5 w-3.5" />
+                                    {title}
+                                  </button>
+                                ))}
+                              </div>
+                              {item.status !== 'done' && item.status !== 'uploading' && (
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => setQueue((current) => current.filter((queued) => queued.id !== item.id))}
+                                  className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                  aria-label={`Quitar ${item.file.name}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
 
-                <Button type="submit" className="w-full gap-2 sm:w-auto" disabled={isSubmitting || files.length === 0}>
-                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {isSubmitting ? 'Enviando…' : 'Enviar documentos'}
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Button type="submit" className="w-full gap-2 sm:w-auto" disabled={isSubmitting || pendingCount === 0}>
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : errorCount > 0 && errorCount === pendingCount ? (
+                      <RotateCw className="h-4 w-4" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    {isSubmitting
+                      ? `Enviando ${doneCount + 1} de ${queue.length}…`
+                      : errorCount > 0 && errorCount === pendingCount
+                        ? 'Reintentar los que fallaron'
+                        : pendingCount > 0
+                          ? `Enviar ${pendingCount} ${pendingCount === 1 ? 'documento' : 'documentos'}`
+                          : 'Enviar documentos'}
+                  </Button>
+                  {isSubmitting && <p className="text-xs text-slate-500">No cierres esta página hasta que termine el envío.</p>}
+                </div>
               </form>
             </CardContent>
           </Card>

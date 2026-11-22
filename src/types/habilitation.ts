@@ -97,6 +97,13 @@ export interface HabilitationCatalog {
   insurers: Array<{ id: number; name: string }>;
   max_file_size_kb: number;
   max_files_per_upload: number;
+  max_files_per_submission: number;
+}
+
+export interface HabilitationAffiliateContact {
+  full_name: string | null;
+  email_masked: string | null;
+  has_email: boolean;
 }
 
 export interface HabilitationCourseType {
@@ -212,6 +219,52 @@ export interface HabilitationExportBatch {
 export interface PaginatedResponse<T> {
   data: T[];
   meta: { current_page: number; last_page: number; per_page: number; total: number };
+}
+
+export interface HabilitationChecklistItem extends HabilitationRequirementItem {
+  document_id: number | null;
+  document_status: HabilitationDocumentStatus | null;
+}
+
+export interface HabilitationChecklistSummary {
+  profile: { id: number; name: string; hospital: string } | null;
+  required: number;
+  compliant: number;
+  in_review: number;
+  missing: number;
+  /** Última consulta a ProSanet de los cursos del afiliado; null si nunca se ha consultado. */
+  prosanet_synced_at: string | null;
+}
+
+export interface HabilitationAffiliateChecklist extends HabilitationChecklistSummary {
+  items: HabilitationChecklistItem[];
+  percent: number | null;
+  pending: number;
+  extra_document_ids: number[];
+}
+
+export interface HabilitationAffiliateFile {
+  document_type: string | null;
+  document_number: string;
+  full_name: string | null;
+  process: string | null;
+  hospital: string | null;
+  prosanet: { status: 'synced' | 'not_found' | 'unavailable'; synced_at: string | null };
+  checklist: HabilitationAffiliateChecklist;
+  documents: HabilitationDocument[];
+}
+
+export interface HabilitationAffiliateGroup {
+  document_type: string | null;
+  document_number: string;
+  full_name: string | null;
+  process: string | null;
+  hospital: string | null;
+  total: number;
+  last_received_at: string | null;
+  status_counts: Partial<Record<HabilitationDocumentStatus, number>>;
+  checklist: HabilitationChecklistSummary;
+  documents: HabilitationDocument[];
 }
 
 export interface HabilitationDocumentFilters {

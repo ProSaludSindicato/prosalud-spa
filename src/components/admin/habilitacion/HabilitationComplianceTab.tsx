@@ -134,7 +134,7 @@ const HabilitationComplianceTab: React.FC = () => {
                             <span className="text-xs text-slate-400">—</span>
                           ) : (
                             <div className="space-y-1">
-                              <Progress value={row.percent} className="h-2" />
+                              <Progress value={row.percent} className="h-2 bg-slate-200" indicatorClassName="bg-emerald-600" />
                               <p className="text-xs text-slate-600">{row.compliant} de {row.required} · {row.pending} pendientes</p>
                             </div>
                           )}

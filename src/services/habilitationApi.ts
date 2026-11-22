@@ -2,6 +2,9 @@ import axios from 'axios';
 import api, { authenticatedApi } from './api';
 import { getAffiliateSessionToken } from '@/utils/affiliateSessionToken';
 import type {
+  HabilitationAffiliateContact,
+  HabilitationAffiliateFile,
+  HabilitationAffiliateGroup,
   HabilitationCatalog,
   HabilitationComplianceRow,
   HabilitationCourseType,
@@ -40,6 +43,11 @@ export const habilitationPublicApi = {
     return data.data;
   },
 
+  async getMe(): Promise<HabilitationAffiliateContact> {
+    const { data } = await api.get('/api/habilitation/me', { headers: affiliateHeaders() });
+    return data.data;
+  },
+
   async getMyDocuments(): Promise<HabilitationPublicDocument[]> {
     const { data } = await api.get('/api/habilitation/my-documents', { headers: affiliateHeaders() });
     return data.data;
@@ -50,17 +58,11 @@ export const habilitationPublicApi = {
     return data.data;
   },
 
-  async uploadDocuments(payload: {
-    kind: HabilitationDocumentKind;
-    fullName: string;
-    email: string;
-    files: File[];
-  }): Promise<{ message: string; documents: HabilitationPublicDocument[] }> {
+  /** Sube un archivo por solicitud; el correo y el nombre se toman de ProSanet en el servidor. */
+  async uploadDocument(kind: HabilitationDocumentKind, file: File): Promise<HabilitationPublicDocument> {
     const formData = new FormData();
-    formData.append('kind', payload.kind);
-    formData.append('full_name', payload.fullName);
-    formData.append('email', payload.email);
-    payload.files.forEach((file) => formData.append('files[]', file));
+    formData.append('kind', kind);
+    formData.append('files[]', file);
 
     // Se usa axios directo (sin Content-Type fijo) para que el navegador agregue el boundary del multipart.
     const { data } = await axios.post(`${api.defaults.baseURL}/api/habilitation/documents`, formData, {
@@ -69,7 +71,7 @@ export const habilitationPublicApi = {
       timeout: 120000,
     });
 
-    return { message: data.message, documents: data.data };
+    return data.data[0];
   },
 };
 
@@ -80,6 +82,18 @@ export const habilitationAdminApi = {
   ): Promise<PaginatedResponse<HabilitationDocument> & { summary: Partial<Record<HabilitationDocumentStatus, number>> }> {
     const { data } = await authenticatedApi.get(`${ADMIN}/documents`, { params: cleanParams(filters) });
     return data;
+  },
+
+  async listDocumentGroups(
+    filters: HabilitationDocumentFilters
+  ): Promise<PaginatedResponse<HabilitationAffiliateGroup> & { summary: Partial<Record<HabilitationDocumentStatus, number>> }> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/document-groups`, { params: cleanParams(filters) });
+    return data;
+  },
+
+  async getAffiliateFile(documentNumber: string): Promise<HabilitationAffiliateFile> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/affiliates/${encodeURIComponent(documentNumber)}`);
+    return data.data;
   },
 
   async getDocument(id: number): Promise<HabilitationDocument> {
