@@ -204,8 +204,8 @@ const HabilitationAffiliateChecklistPanel: React.FC<HabilitationAffiliateCheckli
                       <>
                         <Icon className={cn('mt-px h-3.5 w-3.5 shrink-0', row.iconClass)} />
                         <span className="min-w-0 flex-1">
-                          <span className={cn('block truncate text-[13px]', isCurrent ? 'font-semibold text-primary-prosalud-dark' : 'text-slate-700')}>{row.label}</span>
-                          {row.detail && <span className="block truncate text-[11px] text-slate-500">{row.detail}</span>}
+                          <span className={cn('block text-[13px] leading-snug line-clamp-2', isCurrent ? 'font-semibold text-primary-prosalud-dark' : 'text-slate-700')}>{row.label}</span>
+                          {row.detail && <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{row.detail}</span>}
                         </span>
                       </>
                     );

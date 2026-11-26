@@ -1,8 +1,8 @@
-import axios from 'axios';
 import api, { authenticatedApi } from './api';
 import { getAffiliateSessionToken } from '@/utils/affiliateSessionToken';
 import type {
   HabilitationAffiliateContact,
+  HabilitationAvailability,
   HabilitationAffiliateFile,
   HabilitationAffiliateGroup,
   HabilitationCatalog,
@@ -36,25 +36,33 @@ const affiliateHeaders = () => {
 const cleanParams = (params: object) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 
-/** Endpoints públicos del afiliado (requieren la sesión de actualización de datos). */
+/**
+ * Endpoints públicos del afiliado (requieren la sesión de actualización de datos).
+ * Se envían con las cookies del panel para que, en modo de prueba, el backend reconozca al usuario interno.
+ */
 export const habilitationPublicApi = {
+  async getAvailability(): Promise<HabilitationAvailability> {
+    const { data } = await authenticatedApi.get('/api/habilitation/availability');
+    return data.data;
+  },
+
   async getCatalog(): Promise<HabilitationCatalog> {
     const { data } = await api.get('/api/habilitation/catalog');
     return data.data;
   },
 
   async getMe(): Promise<HabilitationAffiliateContact> {
-    const { data } = await api.get('/api/habilitation/me', { headers: affiliateHeaders() });
+    const { data } = await authenticatedApi.get('/api/habilitation/me', { headers: affiliateHeaders() });
     return data.data;
   },
 
   async getMyDocuments(): Promise<HabilitationPublicDocument[]> {
-    const { data } = await api.get('/api/habilitation/my-documents', { headers: affiliateHeaders() });
+    const { data } = await authenticatedApi.get('/api/habilitation/my-documents', { headers: affiliateHeaders() });
     return data.data;
   },
 
   async getMyRequirements(): Promise<HabilitationRequirements | null> {
-    const { data } = await api.get('/api/habilitation/my-requirements', { headers: affiliateHeaders() });
+    const { data } = await authenticatedApi.get('/api/habilitation/my-requirements', { headers: affiliateHeaders() });
     return data.data;
   },
 
@@ -64,10 +72,9 @@ export const habilitationPublicApi = {
     formData.append('kind', kind);
     formData.append('files[]', file);
 
-    // Se usa axios directo (sin Content-Type fijo) para que el navegador agregue el boundary del multipart.
-    const { data } = await axios.post(`${api.defaults.baseURL}/api/habilitation/documents`, formData, {
-      headers: { Accept: 'application/json', ...affiliateHeaders() },
-      withCredentials: false,
+    // El interceptor de authenticatedApi quita el Content-Type para que el navegador agregue el boundary del multipart.
+    const { data } = await authenticatedApi.post('/api/habilitation/documents', formData, {
+      headers: affiliateHeaders(),
       timeout: 120000,
     });
 

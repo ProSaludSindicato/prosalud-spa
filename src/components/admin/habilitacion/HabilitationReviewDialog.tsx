@@ -24,16 +24,16 @@ import HabilitationAffiliateChecklistPanel from './HabilitationAffiliateChecklis
 interface FieldConfig {
   key: keyof HabilitationDocumentData;
   label: string;
-  type?: 'text' | 'date' | 'number' | 'course';
+  type?: 'text' | 'date' | 'number' | 'currency' | 'course';
   wide?: boolean;
 }
 
 const COURSE_FIELDS: FieldConfig[] = [
   { key: 'course_prosanet_id', label: 'Curso (catálogo ProSanet)', type: 'course', wide: true },
-  { key: 'holder_name', label: 'Nombre del titular' },
+  { key: 'holder_name', label: 'Nombre del titular', wide: true },
   { key: 'holder_document', label: 'Documento del titular' },
-  { key: 'issuer', label: 'Entidad que certifica' },
   { key: 'hours', label: 'Intensidad (horas)', type: 'number' },
+  { key: 'issuer', label: 'Entidad que certifica', wide: true },
   { key: 'issued_at', label: 'Fecha de expedición', type: 'date' },
   { key: 'expires_at', label: 'Fecha de vencimiento', type: 'date' },
 ];
@@ -41,16 +41,22 @@ const COURSE_FIELDS: FieldConfig[] = [
 const POLICY_FIELDS: FieldConfig[] = [
   { key: 'insurer', label: 'Aseguradora' },
   { key: 'policy_number', label: 'Número de póliza' },
-  { key: 'insured_name', label: 'Nombre del asegurado' },
+  { key: 'insured_name', label: 'Nombre del asegurado', wide: true },
   { key: 'insured_document', label: 'Documento del asegurado' },
-  { key: 'insured_amount', label: 'Monto asegurado (COP)', type: 'number' },
-  { key: 'profession', label: 'Profesión u oficio' },
+  { key: 'insured_amount', label: 'Monto asegurado (COP)', type: 'currency' },
+  { key: 'profession', label: 'Profesión u oficio', wide: true },
   { key: 'valid_from', label: 'Vigencia desde', type: 'date' },
   { key: 'valid_until', label: 'Vigencia hasta', type: 'date' },
   { key: 'issued_at', label: 'Fecha de expedición', type: 'date' },
 ];
 
 const NUMERIC_FIELDS: Array<keyof HabilitationDocumentData> = ['course_prosanet_id', 'hours', 'insured_amount'];
+
+/** Muestra un monto en pesos con separador de miles (400000000 → 400.000.000). */
+const formatThousands = (value: unknown): string => {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits ? new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(Number(digits)) : '';
+};
 
 const REVIEWABLE_STATUSES = ['pre_validated', 'needs_review'];
 
@@ -441,6 +447,19 @@ const HabilitationReviewDialog: React.FC<HabilitationReviewDialogProps> = ({ doc
                             <p className="text-xs text-slate-500">En el certificado: “{document.data.course_name}”</p>
                           )}
                         </>
+                      ) : field.type === 'currency' ? (
+                        <div className="relative">
+                          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">$</span>
+                          <Input
+                            id={`field-${field.key}`}
+                            type="text"
+                            inputMode="numeric"
+                            className="pl-7 tabular-nums"
+                            value={formatThousands(form[field.key])}
+                            onChange={(event) => setForm((current) => ({ ...current, [field.key]: event.target.value.replace(/\D/g, '') }))}
+                            disabled={!canManage || !isReviewable}
+                          />
+                        </div>
                       ) : (
                         <Input
                           id={`field-${field.key}`}

@@ -1,6 +1,7 @@
 
 import React, { useMemo } from 'react';
 import ServiceCard from '@/components/shared/ServiceCard';
+import { useHabilitationAvailability } from '@/hooks/useHabilitationAvailability';
 import { 
   Search as SearchIconLucide, // Renamed to avoid conflict with Search component/icon if any
   FileText, 
@@ -44,6 +45,10 @@ interface Service {
   linkTo: string;
   category: ServiceCategory;
   keywords: string[];
+  /** Muestra la etiqueta "Nuevo" en la tarjeta. */
+  isNew?: boolean;
+  /** Servicio que solo se muestra cuando su disponibilidad lo permite (p. ej. en modo de prueba). */
+  gate?: 'habilitation';
 }
 
 const newServices: Service[] = [
@@ -101,7 +106,9 @@ const newServices: Service[] = [
     description: 'Carga tus certificados de cursos y tus pólizas para mantener al día tus requisitos de habilitación.',
     linkTo: '/servicios/documentos-habilitacion',
     category: 'Gestión Personal y Sindical',
-    keywords: ['habilitacion', 'cursos', 'polizas', 'poliza', 'certificado', 'codigo fucsia', 'rcp', 'vencimiento', 'requisitos']
+    keywords: ['habilitacion', 'cursos', 'polizas', 'poliza', 'certificado', 'codigo fucsia', 'rcp', 'vencimiento', 'requisitos'],
+    isNew: true,
+    gate: 'habilitation',
   },
   { 
     icon: Hospital, 
@@ -183,8 +190,10 @@ interface ServiceListProps {
 }
 
 const ServiceList: React.FC<ServiceListProps> = ({ searchTerm, selectedCategory }) => {
+  const { isAvailable: isHabilitationAvailable } = useHabilitationAvailability();
+
   const filteredServices = useMemo(() => {
-    let servicesToFilter = newServices;
+    let servicesToFilter = newServices.filter((service) => service.gate !== 'habilitation' || isHabilitationAvailable);
 
     if (selectedCategory && selectedCategory !== 'Todos') {
       servicesToFilter = servicesToFilter.filter(service => service.category === selectedCategory);
@@ -199,7 +208,7 @@ const ServiceList: React.FC<ServiceListProps> = ({ searchTerm, selectedCategory 
       );
     }
     return servicesToFilter;
-  }, [searchTerm, selectedCategory]);
+  }, [searchTerm, selectedCategory, isHabilitationAvailable]);
 
   return (
     <>
@@ -208,13 +217,14 @@ const ServiceList: React.FC<ServiceListProps> = ({ searchTerm, selectedCategory 
           key={`${selectedCategory}-${searchTerm}`} // Key to re-trigger animation on filter/search change
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-5 gap-6 md:gap-8 animate-fadeIn"
         >
-          {filteredServices.map((service, index) => (
+          {filteredServices.map((service) => (
             <ServiceCard
-              key={index} // React's internal key for list items
+              key={service.linkTo}
               icon={service.icon}
               title={service.title}
               description={service.description}
               linkTo={service.linkTo}
+              badge={service.isNew ? 'Nuevo' : undefined}
               className="animate-scale-in" // Keep existing animation for individual cards
             />
           ))}

@@ -120,11 +120,16 @@ export default {
 					'0%': { opacity: '0', transform: 'translateY(4px)' },
 					'100%': { opacity: '1', transform: 'translateY(0)' },
 				},
+				'badge-shine': {
+					'0%': { transform: 'translateX(0)' },
+					'45%, 100%': { transform: 'translateX(250%)' },
+				},
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'fadeIn': 'fadeIn 0.3s ease-out',
+				'badge-shine': 'badge-shine 3s cubic-bezier(0.4, 0, 0.2, 1) infinite',
 				pulse: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
 				float: "float 3s ease-in-out infinite",
 				shimmer: "shimmer 3s ease-in-out infinite",

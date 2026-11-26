@@ -125,8 +125,8 @@ const HabilitationComplianceTab: React.FC = () => {
                           <p className="text-xs text-slate-500">{row.document_type} {row.document_number}</p>
                         </TableCell>
                         <TableCell className="max-w-[260px]">
-                          <p className="truncate text-sm">{row.hospital ?? '—'}</p>
-                          <p className="truncate text-xs text-slate-500">{row.process ?? '—'}</p>
+                          <p className="text-sm">{row.hospital ?? '—'}</p>
+                          <p className="text-xs leading-snug text-slate-500">{row.process ?? '—'}</p>
                         </TableCell>
                         <TableCell>{row.profile ? `${row.profile.hospital} · ${row.profile.name}` : <Badge variant="outline">Sin perfil</Badge>}</TableCell>
                         <TableCell>

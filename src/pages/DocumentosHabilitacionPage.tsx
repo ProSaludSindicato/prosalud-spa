@@ -8,6 +8,7 @@ import {
   Clock,
   FileCheck2,
   FileUp,
+  FlaskConical,
   Home,
   Loader2,
   Mail,
@@ -29,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationPublicApi } from '@/services/habilitationApi';
 import { HABILITATION_STATUS_STYLES, REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/habilitacion/habilitationLabels';
 import { Progress } from '@/components/ui/progress';
+import { useHabilitationAvailability } from '@/hooks/useHabilitationAvailability';
 import type {
   HabilitationAffiliateContact,
   HabilitationCatalog,
@@ -200,6 +202,17 @@ const DocumentosHabilitacionContent: React.FC = () => {
             Revisaremos cada documento y te informaremos el resultado por correo electrónico.
           </p>
         </div>
+
+        {contact?.test_mode && (
+          <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+            <FlaskConical className="h-4 w-4 !text-amber-600" />
+            <AlertTitle>Modo de prueba</AlertTitle>
+            <AlertDescription className="text-sm">
+              Este servicio aún no es público: solo lo ven usuarios internos con sesión iniciada. Los correos de recibido y de revisión llegan a{' '}
+              <span className="font-medium">{contact.email_masked}</span>, no al afiliado, y no se envían recordatorios a los afiliados.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <Alert className="border-primary-prosalud/30 bg-primary-prosalud/5">
           <AlertCircle className="h-4 w-4 text-primary-prosalud" />
@@ -443,7 +456,7 @@ const DocumentosHabilitacionContent: React.FC = () => {
                     <li key={document.id} className="rounded-lg border border-slate-200 p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">{document.file_name}</p>
+                          <p className="truncate text-sm font-medium text-slate-900" title={document.file_name}>{document.file_name}</p>
                           <p className="text-xs text-slate-500">
                             {document.kind_label} · {document.reference} · {formatDate(document.created_at)}
                           </p>
@@ -468,10 +481,39 @@ const DocumentosHabilitacionContent: React.FC = () => {
   );
 };
 
-const DocumentosHabilitacionPage: React.FC = () => (
-  <RequireAfiliadoDataUpdateAuth>
-    <DocumentosHabilitacionContent />
-  </RequireAfiliadoDataUpdateAuth>
-);
+const DocumentosHabilitacionPage: React.FC = () => {
+  const { isLoading, isAvailable } = useHabilitationAvailability();
+
+  if (isLoading) {
+    return (
+      <MainLayout>
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary-prosalud" />
+        </div>
+      </MainLayout>
+    );
+  }
+
+  if (!isAvailable) {
+    return (
+      <MainLayout>
+        <div className="container mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center gap-3 px-4 text-center">
+          <FileCheck2 className="h-10 w-10 text-primary-prosalud" />
+          <h1 className="text-xl font-bold text-primary-prosalud-dark">Este servicio aún no está disponible</h1>
+          <p className="text-sm text-muted-foreground">Muy pronto podrás cargar aquí tus certificados de cursos y tus pólizas.</p>
+          <Button asChild variant="outline" className="mt-2">
+            <Link to="/">Volver al inicio</Link>
+          </Button>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  return (
+    <RequireAfiliadoDataUpdateAuth>
+      <DocumentosHabilitacionContent />
+    </RequireAfiliadoDataUpdateAuth>
+  );
+};
 
 export default DocumentosHabilitacionPage;

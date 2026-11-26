@@ -11,6 +11,8 @@ interface ServiceCardProps {
   title: string;
   description?: string;
   linkTo: string;
+  /** Etiqueta destacada en la esquina superior (p. ej. "Nuevo"). */
+  badge?: string;
   className?: string;
 }
 
@@ -20,12 +22,23 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
   title, 
   description, 
   linkTo, 
+  badge,
   className 
 }) => {
   const isExternalLink = linkTo.startsWith('http://') || linkTo.startsWith('https://');
 
   const cardContent = (
     <div className="flex flex-col h-full min-h-[180px] pointer-events-none">
+      {badge && (
+        <span className="absolute -top-3 right-4 inline-flex items-center overflow-hidden gap-1.5 rounded-full bg-secondary-prosaludgreen px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white shadow-md ring-2 ring-white transition-colors duration-200 group-hover:bg-white group-hover:text-secondary-prosaludgreen-dark">
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75 group-hover:bg-secondary-prosaludgreen" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-white group-hover:bg-secondary-prosaludgreen" />
+          </span>
+          {badge}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-2/3 w-2/3 -skew-x-12 animate-badge-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+        </span>
+      )}
       {/* Header con icono y título */}
       <div className="mb-3 flex items-start gap-3 min-h-[3rem]">
         {imageUrl ? (
@@ -74,7 +87,7 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
   );
 
   const commonClasses = cn(
-    "block bg-card p-6 rounded-lg shadow-lg group border border-prosalud-border transform transition-all duration-300 ease-in-out hover:shadow-xl hover:border-primary-prosalud hover:scale-[1.02] hover:bg-prosalud-hover cursor-pointer clickable",
+    "relative block bg-card p-6 rounded-lg shadow-lg group border border-prosalud-border transform transition-all duration-300 ease-in-out hover:shadow-xl hover:border-primary-prosalud hover:scale-[1.02] hover:bg-prosalud-hover cursor-pointer clickable",
     className
   );
 

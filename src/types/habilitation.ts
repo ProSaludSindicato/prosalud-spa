@@ -104,6 +104,13 @@ export interface HabilitationAffiliateContact {
   full_name: string | null;
   email_masked: string | null;
   has_email: boolean;
+  /** En modo de prueba, email_masked es el correo del usuario interno que recibe las notificaciones. */
+  test_mode?: boolean;
+}
+
+export interface HabilitationAvailability {
+  test_mode: boolean;
+  available: boolean;
 }
 
 export interface HabilitationCourseType {

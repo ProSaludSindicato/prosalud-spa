@@ -102,6 +102,11 @@ const RequireAfiliadoDataUpdateAuth: React.FC<RequireAfiliadoDataUpdateAuthProps
     );
   }
 
+  // Mientras se decide si hace falta autenticar, no se monta el contenido: evita que consulte la API sin sesión.
+  if (!hasChecked) {
+    return null;
+  }
+
   return <>{children}</>;
 };
 
