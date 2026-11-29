@@ -14,15 +14,19 @@ import type {
   HabilitationDocumentKind,
   HabilitationDocumentStatus,
   HabilitationExpiration,
+  HabilitationExpirationGroup,
   HabilitationExportBatch,
   HabilitationHospital,
   HabilitationInsurer,
   HabilitationMinInsuredAmount,
+  HabilitationParameterImportResult,
   HabilitationParameters,
+  HabilitationProsanetLookup,
   HabilitationPublicDocument,
   HabilitationReminderLog,
   HabilitationRequirementProfile,
   HabilitationRequirements,
+  HabilitationSyncStatus,
   PaginatedResponse,
 } from '@/types/habilitation';
 
@@ -148,9 +152,55 @@ export const habilitationAdminApi = {
     return data;
   },
 
-  async listExpirations(params: { window?: string; kind?: string; search?: string; page?: number }): Promise<PaginatedResponse<HabilitationExpiration>> {
+  async listExpirations(params: {
+    window?: string;
+    kind?: string;
+    search?: string;
+    page?: number;
+  }): Promise<PaginatedResponse<HabilitationExpiration> & { prosanet_lookup: HabilitationProsanetLookup | null }> {
     const { data } = await authenticatedApi.get(`${ADMIN}/expirations`, { params: cleanParams(params) });
     return data;
+  },
+
+  async listExpirationGroups(params: {
+    window?: string;
+    kind?: string;
+    search?: string;
+    page?: number;
+  }): Promise<PaginatedResponse<HabilitationExpirationGroup> & { prosanet_lookup: HabilitationProsanetLookup | null }> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/expiration-groups`, { params: cleanParams(params) });
+    return data;
+  },
+
+  async downloadParametersSpreadsheet(): Promise<Blob> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/parameters/spreadsheet`, { responseType: 'blob' });
+    return data;
+  },
+
+  /** Revisa el Excel de parámetros; con apply los guarda si no hay errores. Los errores del archivo llegan en el resultado (no lanzan). */
+  async importParametersSpreadsheet(file: File, apply: boolean): Promise<HabilitationParameterImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('apply', apply ? '1' : '0');
+    try {
+      const { data } = await authenticatedApi.post(`${ADMIN}/parameters/spreadsheet`, formData, { timeout: 120000 });
+      return data.data;
+    } catch (error) {
+      const result = (error as { response?: { data?: { data?: HabilitationParameterImportResult } } })?.response?.data?.data;
+      if (result?.sheets) return result;
+      throw error;
+    }
+  },
+
+  async getSyncStatus(): Promise<HabilitationSyncStatus> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/sync`);
+    return data.data;
+  },
+
+  /** Encola una sincronización completa con ProSanet. */
+  async startSync(): Promise<HabilitationSyncStatus> {
+    const { data } = await authenticatedApi.post(`${ADMIN}/sync`);
+    return data.data;
   },
 
   async listReminderLogs(page = 1): Promise<PaginatedResponse<HabilitationReminderLog>> {
@@ -159,7 +209,7 @@ export const habilitationAdminApi = {
   },
 
   async listCompliance(params: { hospital_id?: number; status?: string; search?: string; page?: number; per_page?: number }): Promise<
-    PaginatedResponse<HabilitationComplianceRow> & { summary: { with_pending: number; unmapped: number } }
+    PaginatedResponse<HabilitationComplianceRow> & { summary: { with_pending: number; unmapped: number }; prosanet_lookup: HabilitationProsanetLookup | null }
   > {
     const { data } = await authenticatedApi.get(`${ADMIN}/compliance`, { params: cleanParams(params) });
     return data;

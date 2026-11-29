@@ -1,17 +1,22 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Search } from 'lucide-react';
+import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import { BookOpenCheck, ChevronDown, ChevronRight, Loader2, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import DataPagination from '@/components/ui/data-pagination';
+import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
 import { formatDate, formatDateTime } from '@/components/habilitacion/habilitationLabels';
-import type { HabilitationExpiration, HabilitationReminderLog } from '@/types/habilitation';
+import type { HabilitationExpiration, HabilitationExpirationGroup, HabilitationProsanetLookup, HabilitationReminderLog } from '@/types/habilitation';
+import { HabilitationSyncControl, ProsanetLookupNotice } from '@/components/admin/habilitacion/HabilitationProsanetSync';
 
-const daysLeftBadge = (daysLeft: number) => {
+const daysLeftBadge = (expiration: Pick<HabilitationExpiration, 'days_left' | 'has_registered_expiration'>) => {
+  const daysLeft = expiration.days_left;
+  if (!expiration.has_registered_expiration) return { label: 'Sin vencimiento', className: 'bg-slate-50 text-slate-500 border-slate-200' };
   if (daysLeft < 0) return { label: `Vencido hace ${Math.abs(daysLeft)} d`, className: 'bg-red-100 text-red-800 border-red-200' };
   if (daysLeft === 0) return { label: 'Vence hoy', className: 'bg-red-100 text-red-800 border-red-200' };
   if (daysLeft <= 7) return { label: `${daysLeft} d`, className: 'bg-amber-100 text-amber-800 border-amber-200' };
@@ -30,12 +35,14 @@ const HabilitationExpirationsTab: React.FC = () => {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [expirations, setExpirations] = useState<HabilitationExpiration[]>([]);
+  const [groups, setGroups] = useState<HabilitationExpirationGroup[]>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 25, total: 0 });
   const [logs, setLogs] = useState<HabilitationReminderLog[]>([]);
   const [logsMeta, setLogsMeta] = useState({ current_page: 1, last_page: 1, per_page: 25, total: 0 });
   const [logsPage, setLogsPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [prosanetLookup, setProsanetLookup] = useState<HabilitationProsanetLookup | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -48,14 +55,17 @@ const HabilitationExpirationsTab: React.FC = () => {
   const loadExpirations = useCallback(async () => {
     setIsLoading(true);
     try {
-      const response = await habilitationAdminApi.listExpirations({
+      const response = await habilitationAdminApi.listExpirationGroups({
         window: windowFilter,
         kind: kind === 'all' ? undefined : kind,
         search: debouncedSearch,
         page,
       });
-      setExpirations(response.data);
+      setGroups(response.data);
       setMeta(response.meta);
+      // Al buscar un afiliado puntual se muestra directamente su detalle.
+      setExpanded(new Set(response.data.length === 1 ? [response.data[0].document_number] : []));
+      setProsanetLookup(response.prosanet_lookup ?? null);
     } catch (error) {
       toast.error(getHabilitationErrorMessage(error, 'No fue posible cargar los vencimientos.'));
     } finally {
@@ -66,6 +76,14 @@ const HabilitationExpirationsTab: React.FC = () => {
   useEffect(() => {
     loadExpirations();
   }, [loadExpirations]);
+
+  const toggleExpanded = (documentNumber: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(documentNumber)) next.delete(documentNumber);
+      else next.add(documentNumber);
+      return next;
+    });
 
   useEffect(() => {
     habilitationAdminApi
@@ -80,11 +98,13 @@ const HabilitationExpirationsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       <Card className="border-none shadow-sm">
-        <CardHeader>
+        <CardHeader className="space-y-1.5">
           <CardTitle className="text-lg">Vencimientos registrados en ProSanet</CardTitle>
           <CardDescription>
             Se sincronizan cada día. Los afiliados reciben recordatorios 30, 15, 7 y 1 días antes y el día del vencimiento.
+            Si buscas un documento que no aparece, se consulta en ProSanet.
           </CardDescription>
+          <HabilitationSyncControl onSynced={loadExpirations} />
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-3 md:flex-row">
@@ -112,38 +132,117 @@ const HabilitationExpirationsTab: React.FC = () => {
             </Select>
           </div>
 
+          <ProsanetLookupNotice lookup={prosanetLookup} />
+
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10" />
                   <TableHead>Afiliado</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Curso / Aseguradora</TableHead>
-                  <TableHead>Vence</TableHead>
-                  <TableHead>Días</TableHead>
-                  <TableHead>Recordatorios</TableHead>
+                  <TableHead>Resumen</TableHead>
+                  <TableHead>Más urgente</TableHead>
+                  <TableHead className="text-right">Recordatorios</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-slate-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Cargando…</TableCell></TableRow>
-                ) : expirations.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-slate-500">No hay vencimientos en este rango.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} className="py-8 text-center text-slate-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Cargando…</TableCell></TableRow>
+                ) : groups.length === 0 ? (
+                  <TableRow><TableCell colSpan={5} className="py-8 text-center text-slate-500">No hay vencimientos en este rango.</TableCell></TableRow>
                 ) : (
-                  expirations.map((expiration) => {
-                    const badge = daysLeftBadge(expiration.days_left);
+                  groups.map((group) => {
+                    const isExpanded = expanded.has(group.document_number);
+                    const upcoming = group.items.filter((item) => item.has_registered_expiration && item.days_left >= 0);
+                    const expired = group.items.filter((item) => item.has_registered_expiration && item.days_left < 0);
+                    // Lo más urgente: el próximo en vencer o, si ya todo venció, el vencido más reciente.
+                    const nextItem = upcoming[0] ?? expired[expired.length - 1];
+                    const withoutExpiration = group.items.filter((item) => !item.has_registered_expiration).length;
                     return (
-                      <TableRow key={expiration.id}>
-                        <TableCell>
-                          <p className="font-medium text-slate-900">{expiration.full_name ?? '—'}</p>
-                          <p className="text-xs text-slate-500">{expiration.document_number} · {expiration.email ?? 'Sin correo'}</p>
-                        </TableCell>
-                        <TableCell>{expiration.kind_label}</TableCell>
-                        <TableCell>{expiration.item_name}</TableCell>
-                        <TableCell className="whitespace-nowrap">{formatDate(expiration.expires_at)}</TableCell>
-                        <TableCell><Badge variant="outline" className={badge.className}>{badge.label}</Badge></TableCell>
-                        <TableCell>{expiration.reminders_sent ?? 0}</TableCell>
-                      </TableRow>
+                      <Fragment key={group.document_number}>
+                        <TableRow className="cursor-pointer" onClick={() => toggleExpanded(group.document_number)}>
+                          <TableCell className="pr-0">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              aria-label={isExpanded ? 'Ocultar vencimientos' : 'Ver vencimientos'}
+                              aria-expanded={isExpanded}
+                              onClick={(event) => { event.stopPropagation(); toggleExpanded(group.document_number); }}
+                            >
+                              {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                            </Button>
+                          </TableCell>
+                          <TableCell>
+                            <p className="font-medium text-slate-900">{group.full_name ?? '—'}</p>
+                            <p className="whitespace-normal text-xs text-slate-500">
+                              {group.document_number} · {group.email ?? 'Sin correo'}
+                            </p>
+                            {(group.hospital || group.process) && (
+                              <p className="whitespace-normal text-xs text-slate-400">{[group.hospital, group.process].filter(Boolean).join(' · ')}</p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              {group.expired_count > 0 && (
+                                <Badge variant="outline" className="whitespace-nowrap border-red-200 bg-red-100 text-red-800">
+                                  {group.expired_count} {group.expired_count === 1 ? 'vencido' : 'vencidos'}
+                                </Badge>
+                              )}
+                              {upcoming.length > 0 && (
+                                <Badge variant="outline" className="whitespace-nowrap border-slate-200 bg-slate-100 text-slate-700">
+                                  {upcoming.length} por vencer
+                                </Badge>
+                              )}
+                              {withoutExpiration > 0 && (
+                                <Badge variant="outline" className="whitespace-nowrap border-slate-200 bg-slate-50 text-slate-500">
+                                  {withoutExpiration} sin vencimiento
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {nextItem ? (
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className={cn('shrink-0 whitespace-nowrap', daysLeftBadge(nextItem).className)}>{daysLeftBadge(nextItem).label}</Badge>
+                                <div className="min-w-0">
+                                  <p className="whitespace-normal text-sm text-slate-800">{nextItem.item_name}</p>
+                                  <p className="text-xs text-slate-500">{formatDate(nextItem.expires_at)}</p>
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right text-sm text-slate-700">{group.reminders_sent}</TableCell>
+                        </TableRow>
+                        {isExpanded &&
+                          group.items.map((expiration) => {
+                            const badge = daysLeftBadge(expiration);
+                            const Icon = expiration.kind === 'policy' ? ShieldCheck : BookOpenCheck;
+                            return (
+                              <TableRow key={expiration.id} className="bg-slate-50/60 hover:bg-slate-100/70">
+                                <TableCell />
+                                <TableCell colSpan={2}>
+                                  <div className="flex items-start gap-2">
+                                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                                    <div className="min-w-0">
+                                      <p className="whitespace-normal text-sm text-slate-800">{expiration.item_name}</p>
+                                      <p className="text-[11px] text-slate-500">{expiration.kind_label}</p>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className={cn('shrink-0 whitespace-nowrap', badge.className)}>{badge.label}</Badge>
+                                    {expiration.has_registered_expiration && <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(expiration.expires_at)}</span>}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right text-sm text-slate-600">{expiration.reminders_sent ?? 0}</TableCell>
+                              </TableRow>
+                            );
+                          })}
+                      </Fragment>
                     );
                   })
                 )}

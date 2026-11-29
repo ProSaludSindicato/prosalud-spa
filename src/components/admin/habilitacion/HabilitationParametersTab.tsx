@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
 import { formatCop, formatCourseName, matchesSearch } from '@/components/habilitacion/habilitationLabels';
 import HabilitationProfilesSection from './HabilitationProfilesSection';
+import HabilitationParametersImport from './HabilitationParametersImport';
 import { EmptyRow, ParameterSectionHeader, RowActions, ScrollTable } from './HabilitationParameterLayout';
 import type {
   HabilitationCourseType,
@@ -126,24 +127,27 @@ const HabilitationParametersTab: React.FC<HabilitationParametersTabProps> = ({ c
 
   return (
     <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <nav aria-label="Secciones de parámetros" className="flex gap-1 overflow-x-auto lg:flex-col">
-        {sections.map(({ key, label, icon: Icon, count }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => changeSection(key)}
-            aria-current={section === key ? 'page' : undefined}
-            className={cn(
-              'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors',
-              section === key ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900',
-            )}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="flex-1 whitespace-nowrap">{label}</span>
-            <span className="rounded-full bg-slate-100 px-2 text-xs text-slate-500">{count}</span>
-          </button>
-        ))}
-      </nav>
+      <div className="space-y-4">
+        <nav aria-label="Secciones de parámetros" className="flex gap-1 overflow-x-auto lg:flex-col">
+          {sections.map(({ key, label, icon: Icon, count }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => changeSection(key)}
+              aria-current={section === key ? 'page' : undefined}
+              className={cn(
+                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                section === key ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900',
+              )}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="flex-1 whitespace-nowrap">{label}</span>
+              <span className="rounded-full bg-slate-100 px-2 text-xs text-slate-500">{count}</span>
+            </button>
+          ))}
+        </nav>
+        <HabilitationParametersImport canManage={canManage} onImported={load} />
+      </div>
 
       <Card className="min-w-0 border-none shadow-sm">
         <CardContent className="space-y-4 p-4 sm:p-6">

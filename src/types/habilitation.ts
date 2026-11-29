@@ -199,8 +199,24 @@ export interface HabilitationExpiration {
   item_name: string;
   expires_at: string;
   days_left: number;
+  /** false cuando ProSanet registra el curso sin vencimiento (misma fecha de expedición y vencimiento). */
+  has_registered_expiration: boolean;
   reminders_sent?: number;
   synced_at: string | null;
+}
+
+export interface HabilitationExpirationGroup {
+  document_type: string | null;
+  document_number: string;
+  full_name: string | null;
+  email: string | null;
+  hospital: string | null;
+  process: string | null;
+  total: number;
+  expired_count: number;
+  next_expires_at: string | null;
+  reminders_sent: number;
+  items: HabilitationExpiration[];
 }
 
 export interface HabilitationReminderLog {
@@ -226,6 +242,29 @@ export interface HabilitationExportBatch {
 export interface PaginatedResponse<T> {
   data: T[];
   meta: { current_page: number; last_page: number; per_page: number; total: number };
+}
+
+/** Resultado de consultar en ProSanet un documento buscado que no estaba en la copia local. */
+export interface HabilitationProsanetLookup {
+  status: 'synced' | 'not_found' | 'unavailable';
+  synced_at: string | null;
+}
+
+export interface HabilitationParameterImportResult {
+  applied: boolean;
+  sheets: Array<{ sheet: string; created: number; updated: number; unchanged: number }>;
+  errors: Array<{ sheet: string; row: number; message: string }>;
+}
+
+export interface HabilitationSyncStatus {
+  status: 'never' | 'queued' | 'running' | 'completed' | 'failed';
+  trigger: 'scheduled' | 'manual' | null;
+  requested_by: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  affiliates: number | null;
+  expirations: number | null;
+  error: string | null;
 }
 
 export interface HabilitationChecklistItem extends HabilitationRequirementItem {

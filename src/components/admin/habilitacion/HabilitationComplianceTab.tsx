@@ -10,7 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import DataPagination from '@/components/ui/data-pagination';
 import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
 import { REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/habilitacion/habilitationLabels';
-import type { HabilitationComplianceRow, HabilitationHospital } from '@/types/habilitation';
+import type { HabilitationComplianceRow, HabilitationHospital, HabilitationProsanetLookup } from '@/types/habilitation';
+import { ProsanetLookupNotice } from '@/components/admin/habilitacion/HabilitationProsanetSync';
 
 const HabilitationComplianceTab: React.FC = () => {
   const [hospitals, setHospitals] = useState<HabilitationHospital[]>([]);
@@ -23,6 +24,7 @@ const HabilitationComplianceTab: React.FC = () => {
   const [rows, setRows] = useState<HabilitationComplianceRow[]>([]);
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 20, total: 0 });
   const [summary, setSummary] = useState({ with_pending: 0, unmapped: 0 });
+  const [prosanetLookup, setProsanetLookup] = useState<HabilitationProsanetLookup | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -51,6 +53,7 @@ const HabilitationComplianceTab: React.FC = () => {
       setRows(response.data);
       setMeta(response.meta);
       setSummary(response.summary);
+      setProsanetLookup(response.prosanet_lookup ?? null);
     } catch (error) {
       toast.error(getHabilitationErrorMessage(error, 'No fue posible cargar el cumplimiento.'));
     } finally {
@@ -96,6 +99,8 @@ const HabilitationComplianceTab: React.FC = () => {
             </SelectContent>
           </Select>
         </div>
+
+        <ProsanetLookupNotice lookup={prosanetLookup} />
 
         <div className="overflow-x-auto rounded-lg border">
           <Table>
