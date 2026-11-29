@@ -14,6 +14,18 @@ import { REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/h
 import type { HabilitationComplianceRow, HabilitationHospital, HabilitationProsanetLookup } from '@/types/habilitation';
 import { ProsanetLookupNotice } from '@/components/admin/habilitacion/HabilitationProsanetSync';
 
+const GROUP_LABELS: Record<NonNullable<HabilitationComplianceRow['group']>, string> = {
+  union_staff: 'Administrativo del sindicato',
+  unmapped_hospital: 'Hospital no configurado',
+  unmapped_process: 'Cargo sin perfil',
+};
+
+const GROUP_HINTS: Record<NonNullable<HabilitationComplianceRow['group']>, string> = {
+  union_staff: 'Sin checklist definido; sus cursos y pólizas se siguen en Vencimientos.',
+  unmapped_hospital: 'Agrega el hospital y sus nombres en ProSanet en Parámetros.',
+  unmapped_process: 'Asigna el cargo a un perfil en Parámetros › Checklist por hospital.',
+};
+
 interface HabilitationComplianceTabProps {
   /** Cambia cada vez que se vuelve a la pestaña, para refrescar en segundo plano sin vaciar la tabla. */
   reloadKey?: number;
@@ -29,7 +41,7 @@ const HabilitationComplianceTab: React.FC<HabilitationComplianceTabProps> = ({ r
   const [perPage, setPerPage] = useState(20);
   const [rows, setRows] = useState<HabilitationComplianceRow[]>([]);
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 20, total: 0 });
-  const [summary, setSummary] = useState({ with_pending: 0, unmapped: 0 });
+  const [summary, setSummary] = useState({ with_pending: 0, unmapped: 0, union_staff: 0 });
   const [prosanetLookup, setProsanetLookup] = useState<HabilitationProsanetLookup | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,8 +88,8 @@ const HabilitationComplianceTab: React.FC<HabilitationComplianceTabProps> = ({ r
       <CardHeader>
         <CardTitle className="text-lg">Cumplimiento de cursos obligatorios</CardTitle>
         <CardDescription>
-          Según el hospital y el cargo del convenio en ProSanet. Considera lo registrado en ProSanet y los documentos aprobados en
-          la plataforma. Los afiliados sin perfil se asignan desde Parámetros → Hospitales y perfiles.
+          Afiliados con convenio activo, según el hospital y el cargo de su convenio en ProSanet. Considera lo registrado en ProSanet y
+          los documentos aprobados en la plataforma. Los cargos sin perfil se asignan desde Parámetros › Checklist por hospital.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -96,11 +108,12 @@ const HabilitationComplianceTab: React.FC<HabilitationComplianceTabProps> = ({ r
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
-            <SelectTrigger className="md:w-52"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="md:w-64"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="pending">Con pendientes ({summary.with_pending})</SelectItem>
               <SelectItem value="compliant">Al día</SelectItem>
-              <SelectItem value="unmapped">Sin perfil asignado</SelectItem>
+              <SelectItem value="unmapped">Sin perfil asignado ({summary.unmapped})</SelectItem>
+              <SelectItem value="union_staff">Administrativos del sindicato ({summary.union_staff})</SelectItem>
               <SelectItem value="all">Todos</SelectItem>
             </SelectContent>
           </Select>
@@ -139,10 +152,18 @@ const HabilitationComplianceTab: React.FC<HabilitationComplianceTabProps> = ({ r
                           <p className="text-sm">{row.hospital ?? '—'}</p>
                           <p className="text-xs leading-snug text-slate-500">{row.process ?? '—'}</p>
                         </TableCell>
-                        <TableCell>{row.profile ? `${row.profile.hospital} · ${row.profile.name}` : <Badge variant="outline">Sin perfil</Badge>}</TableCell>
+                        <TableCell>
+                          {row.profile ? (
+                            `${row.profile.hospital} · ${row.profile.name}`
+                          ) : (
+                            <Badge variant="outline" className={cn('whitespace-nowrap', row.group === 'union_staff' ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-amber-200 bg-amber-50 text-amber-800')}>
+                              {GROUP_LABELS[row.group ?? 'unmapped_process']}
+                            </Badge>
+                          )}
+                        </TableCell>
                         <TableCell>
                           {row.percent === null ? (
-                            <span className="text-xs text-slate-400">—</span>
+                            <span className="text-xs text-slate-500">{GROUP_HINTS[row.group ?? 'unmapped_process']}</span>
                           ) : (
                             <div className="space-y-1">
                               <Progress value={row.percent} className="h-2 bg-slate-200" indicatorClassName="bg-emerald-600" />

@@ -120,6 +120,7 @@ export const ProsanetLookupNotice: React.FC<{ lookup: HabilitationProsanetLookup
     synced: { icon: CheckCircle2, className: 'text-emerald-700', text: 'No estaba en la copia local; se consultó en ProSanet y se agregó.' },
     not_found: { icon: Info, className: 'text-slate-600', text: 'Ese documento no está registrado en ProSanet.' },
     unavailable: { icon: AlertTriangle, className: 'text-amber-700', text: 'No se pudo consultar ProSanet en este momento. Intenta nuevamente más tarde.' },
+    inactive: { icon: Info, className: 'text-slate-600', text: 'Ese afiliado no tiene convenio activo en ProSanet; no se incluye en cumplimiento, vencimientos ni recordatorios.' },
   } as const;
   const { icon: Icon, className, text } = variants[lookup.status];
 

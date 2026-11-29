@@ -186,6 +186,8 @@ export interface HabilitationComplianceRow extends HabilitationRequirements {
   process: string | null;
   synced_at: string | null;
   pending: number;
+  /** Por qué no tiene checklist: personal del sindicato, hospital no configurado o cargo sin perfil. */
+  group: 'union_staff' | 'unmapped_hospital' | 'unmapped_process' | null;
 }
 
 export interface HabilitationExpiration {
@@ -246,7 +248,7 @@ export interface PaginatedResponse<T> {
 
 /** Resultado de consultar en ProSanet un documento buscado que no estaba en la copia local. */
 export interface HabilitationProsanetLookup {
-  status: 'synced' | 'not_found' | 'unavailable';
+  status: 'synced' | 'not_found' | 'unavailable' | 'inactive';
   synced_at: string | null;
 }
 

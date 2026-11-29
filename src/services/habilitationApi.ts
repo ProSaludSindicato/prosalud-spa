@@ -210,7 +210,7 @@ export const habilitationAdminApi = {
   },
 
   async listCompliance(params: { hospital_id?: number; status?: string; search?: string; page?: number; per_page?: number }): Promise<
-    PaginatedResponse<HabilitationComplianceRow> & { summary: { with_pending: number; unmapped: number }; prosanet_lookup: HabilitationProsanetLookup | null }
+    PaginatedResponse<HabilitationComplianceRow> & { summary: { with_pending: number; unmapped: number; union_staff: number }; prosanet_lookup: HabilitationProsanetLookup | null }
   > {
     const { data } = await authenticatedApi.get(`${ADMIN}/compliance`, { params: cleanParams(params) });
     return data;

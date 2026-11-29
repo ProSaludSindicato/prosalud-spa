@@ -112,7 +112,7 @@ const HabilitationExpirationsTab: React.FC<HabilitationExpirationsTabProps> = ({
         <CardHeader className="space-y-1.5">
           <CardTitle className="text-lg">Vencimientos registrados en ProSanet</CardTitle>
           <CardDescription>
-            Se sincronizan cada día. Los afiliados reciben recordatorios 30, 15, 7 y 1 días antes y el día del vencimiento.
+            Afiliados con convenio activo. Se sincronizan cada día y reciben recordatorios 30, 15, 7 y 1 días antes y el día del vencimiento.
             Si buscas un documento que no aparece, se consulta en ProSanet.
           </CardDescription>
           <HabilitationSyncControl onSynced={loadExpirations} />
