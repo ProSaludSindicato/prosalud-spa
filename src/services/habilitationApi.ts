@@ -167,6 +167,7 @@ export const habilitationAdminApi = {
     kind?: string;
     search?: string;
     page?: number;
+    per_page?: number;
   }): Promise<PaginatedResponse<HabilitationExpirationGroup> & { prosanet_lookup: HabilitationProsanetLookup | null }> {
     const { data } = await authenticatedApi.get(`${ADMIN}/expiration-groups`, { params: cleanParams(params) });
     return data;
@@ -203,8 +204,8 @@ export const habilitationAdminApi = {
     return data.data;
   },
 
-  async listReminderLogs(page = 1): Promise<PaginatedResponse<HabilitationReminderLog>> {
-    const { data } = await authenticatedApi.get(`${ADMIN}/reminder-logs`, { params: { page } });
+  async listReminderLogs(page = 1, perPage = 20): Promise<PaginatedResponse<HabilitationReminderLog>> {
+    const { data } = await authenticatedApi.get(`${ADMIN}/reminder-logs`, { params: { page, per_page: perPage } });
     return data;
   },
 

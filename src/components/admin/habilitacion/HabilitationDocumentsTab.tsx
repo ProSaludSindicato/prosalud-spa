@@ -143,7 +143,7 @@ const HabilitationDocumentsTab: React.FC<HabilitationDocumentsTabProps> = ({ can
             </Select>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border">
+          <div className={cn('relative overflow-x-auto rounded-lg border transition-opacity', isLoading && groups.length > 0 && 'opacity-60')} aria-busy={isLoading}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -157,7 +157,7 @@ const HabilitationDocumentsTab: React.FC<HabilitationDocumentsTabProps> = ({ can
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {isLoading && groups.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="py-10 text-center text-slate-500">
                       <Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> Cargando…

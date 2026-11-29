@@ -8,12 +8,18 @@ import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import DataPagination from '@/components/ui/data-pagination';
+import { cn } from '@/lib/utils';
 import { getHabilitationErrorMessage, habilitationAdminApi } from '@/services/habilitationApi';
 import { REQUIREMENT_STATUS, formatCourseName, formatDate } from '@/components/habilitacion/habilitationLabels';
 import type { HabilitationComplianceRow, HabilitationHospital, HabilitationProsanetLookup } from '@/types/habilitation';
 import { ProsanetLookupNotice } from '@/components/admin/habilitacion/HabilitationProsanetSync';
 
-const HabilitationComplianceTab: React.FC = () => {
+interface HabilitationComplianceTabProps {
+  /** Cambia cada vez que se vuelve a la pestaña, para refrescar en segundo plano sin vaciar la tabla. */
+  reloadKey?: number;
+}
+
+const HabilitationComplianceTab: React.FC<HabilitationComplianceTabProps> = ({ reloadKey = 0 }) => {
   const [hospitals, setHospitals] = useState<HabilitationHospital[]>([]);
   const [hospitalId, setHospitalId] = useState('all');
   const [status, setStatus] = useState('pending');
@@ -63,7 +69,7 @@ const HabilitationComplianceTab: React.FC = () => {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   return (
     <Card className="border-none shadow-sm">
@@ -102,7 +108,7 @@ const HabilitationComplianceTab: React.FC = () => {
 
         <ProsanetLookupNotice lookup={prosanetLookup} />
 
-        <div className="overflow-x-auto rounded-lg border">
+        <div className={cn('relative overflow-x-auto rounded-lg border transition-opacity', isLoading && rows.length > 0 && 'opacity-60')} aria-busy={isLoading}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -114,7 +120,7 @@ const HabilitationComplianceTab: React.FC = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isLoading && rows.length === 0 ? (
                 <TableRow><TableCell colSpan={5} className="py-10 text-center text-slate-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Cargando…</TableCell></TableRow>
               ) : rows.length === 0 ? (
                 <TableRow><TableCell colSpan={5} className="py-10 text-center text-slate-500">No hay afiliados con estos filtros.</TableCell></TableRow>

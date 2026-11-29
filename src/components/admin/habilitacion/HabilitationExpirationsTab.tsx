@@ -29,7 +29,12 @@ const stageLabel = (stage: string) => {
   return `${stage} ${stage === '1' ? 'día' : 'días'} antes`;
 };
 
-const HabilitationExpirationsTab: React.FC = () => {
+interface HabilitationExpirationsTabProps {
+  /** Cambia cada vez que se vuelve a la pestaña, para refrescar en segundo plano sin vaciar la tabla. */
+  reloadKey?: number;
+}
+
+const HabilitationExpirationsTab: React.FC<HabilitationExpirationsTabProps> = ({ reloadKey = 0 }) => {
   const [windowFilter, setWindowFilter] = useState('30');
   const [kind, setKind] = useState('all');
   const [search, setSearch] = useState('');
@@ -37,9 +42,11 @@ const HabilitationExpirationsTab: React.FC = () => {
   const [page, setPage] = useState(1);
   const [groups, setGroups] = useState<HabilitationExpirationGroup[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 25, total: 0 });
+  const [perPage, setPerPage] = useState(20);
+  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 20, total: 0 });
   const [logs, setLogs] = useState<HabilitationReminderLog[]>([]);
-  const [logsMeta, setLogsMeta] = useState({ current_page: 1, last_page: 1, per_page: 25, total: 0 });
+  const [logsPerPage, setLogsPerPage] = useState(20);
+  const [logsMeta, setLogsMeta] = useState({ current_page: 1, last_page: 1, per_page: 20, total: 0 });
   const [logsPage, setLogsPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [prosanetLookup, setProsanetLookup] = useState<HabilitationProsanetLookup | null>(null);
@@ -60,22 +67,26 @@ const HabilitationExpirationsTab: React.FC = () => {
         kind: kind === 'all' ? undefined : kind,
         search: debouncedSearch,
         page,
+        per_page: perPage,
       });
       setGroups(response.data);
       setMeta(response.meta);
       // Al buscar un afiliado puntual se muestra directamente su detalle.
-      setExpanded(new Set(response.data.length === 1 ? [response.data[0].document_number] : []));
+      const documentNumbers = response.data.map((group) => group.document_number);
+      setExpanded((current) =>
+        new Set(documentNumbers.length === 1 ? documentNumbers : [...current].filter((documentNumber) => documentNumbers.includes(documentNumber)))
+      );
       setProsanetLookup(response.prosanet_lookup ?? null);
     } catch (error) {
       toast.error(getHabilitationErrorMessage(error, 'No fue posible cargar los vencimientos.'));
     } finally {
       setIsLoading(false);
     }
-  }, [windowFilter, kind, debouncedSearch, page]);
+  }, [windowFilter, kind, debouncedSearch, page, perPage]);
 
   useEffect(() => {
     loadExpirations();
-  }, [loadExpirations]);
+  }, [loadExpirations, reloadKey]);
 
   const toggleExpanded = (documentNumber: string) =>
     setExpanded((current) => {
@@ -87,13 +98,13 @@ const HabilitationExpirationsTab: React.FC = () => {
 
   useEffect(() => {
     habilitationAdminApi
-      .listReminderLogs(logsPage)
+      .listReminderLogs(logsPage, logsPerPage)
       .then((response) => {
         setLogs(response.data);
         setLogsMeta(response.meta);
       })
       .catch((error) => toast.error(getHabilitationErrorMessage(error, 'No fue posible cargar los recordatorios.')));
-  }, [logsPage]);
+  }, [logsPage, logsPerPage]);
 
   return (
     <div className="space-y-6">
@@ -134,7 +145,7 @@ const HabilitationExpirationsTab: React.FC = () => {
 
           <ProsanetLookupNotice lookup={prosanetLookup} />
 
-          <div className="overflow-x-auto rounded-lg border">
+          <div className={cn('relative overflow-x-auto rounded-lg border transition-opacity', isLoading && groups.length > 0 && 'opacity-60')} aria-busy={isLoading}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -146,7 +157,7 @@ const HabilitationExpirationsTab: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {isLoading && groups.length === 0 ? (
                   <TableRow><TableCell colSpan={5} className="py-8 text-center text-slate-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Cargando…</TableCell></TableRow>
                 ) : groups.length === 0 ? (
                   <TableRow><TableCell colSpan={5} className="py-8 text-center text-slate-500">No hay vencimientos en este rango.</TableCell></TableRow>
@@ -250,14 +261,14 @@ const HabilitationExpirationsTab: React.FC = () => {
             </Table>
           </div>
 
-          {meta.total > meta.per_page && (
+          {meta.total > 0 && (
             <DataPagination
               currentPage={meta.current_page}
               totalPages={meta.last_page}
               totalItems={meta.total}
               itemsPerPage={meta.per_page}
               onPageChange={setPage}
-              onItemsPerPageChange={() => undefined}
+              onItemsPerPageChange={(value) => { setPerPage(value); setPage(1); }}
             />
           )}
         </CardContent>
@@ -304,14 +315,14 @@ const HabilitationExpirationsTab: React.FC = () => {
               </TableBody>
             </Table>
           </div>
-          {logsMeta.total > logsMeta.per_page && (
+          {logsMeta.total > 0 && (
             <DataPagination
               currentPage={logsMeta.current_page}
               totalPages={logsMeta.last_page}
               totalItems={logsMeta.total}
               itemsPerPage={logsMeta.per_page}
               onPageChange={setLogsPage}
-              onItemsPerPageChange={() => undefined}
+              onItemsPerPageChange={(value) => { setLogsPerPage(value); setLogsPage(1); }}
             />
           )}
         </CardContent>
