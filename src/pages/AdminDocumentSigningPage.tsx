@@ -1650,7 +1650,7 @@ const AdminDocumentSigningPage: React.FC = () => {
           duration: 8000,
         });
       } else if (response.data.validos > 0) {
-        toast.success('ZIP procesado', {
+        toast.success('ZIP recibido', {
           description: response.message,
           duration: 8000,
         });
@@ -4780,7 +4780,7 @@ const AdminDocumentSigningPage: React.FC = () => {
                                     {importZipResult.data.validos}
                                   </div>
                                   <div className="text-sm text-muted-foreground mt-1">
-                                    PDFs válidos
+                                    PDFs recibidos
                                   </div>
                                 </div>
                               </CardContent>
@@ -4835,7 +4835,10 @@ const AdminDocumentSigningPage: React.FC = () => {
 
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 bg-blue-50 border border-blue-200 rounded-lg">
                             <p className="text-sm text-blue-900">
-                              <strong>Nota:</strong> Los PDFs se almacenan y {importZipResult.data.send_email ? 'los envíos se procesan' : 'quedan disponibles para reenvío'} de forma asíncrona.
+                              <strong>Nota:</strong>{' '}
+                              {importZipResult.data.send_email
+                                ? 'Los correos aún no se han enviado. Cada convenio aparece en el historial como «Pendiente» y pasa a «Enviado» cuando sale su correo. Si siguen en «Pendiente» después de unos minutos, avise a soporte.'
+                                : 'Los convenios aparecen en el historial como «Pendiente» mientras se guardan; después podrá reenviarlos desde allí.'}
                             </p>
                             <Button
                               type="button"
