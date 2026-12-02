@@ -515,13 +515,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ product, onClose }) => {
       let description = 'Hubo un problema al guardar el producto';
       if (isAxiosError(error) && error.response?.data) {
         const data = error.response.data as { message?: string; errors?: Record<string, string[]> };
-        if (typeof data.message === 'string' && data.message.trim() !== '') {
+        const first = data.errors ? Object.values(data.errors).flat()[0] : undefined;
+        if (typeof first === 'string' && first.trim() !== '') {
+          description = first;
+        } else if (typeof data.message === 'string' && data.message.trim() !== '') {
           description = data.message;
-        } else if (data.errors) {
-          const first = Object.values(data.errors).flat()[0];
-          if (typeof first === 'string' && first.trim() !== '') {
-            description = first;
-          }
         }
       }
       toast({
