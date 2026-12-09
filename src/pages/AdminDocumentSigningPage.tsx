@@ -135,6 +135,15 @@ import ExportConvenioHistoryDialog from '@/components/admin/convenios/ExportConv
 import PresidentSignCampaignDialog from '@/components/admin/convenios/PresidentSignCampaignDialog';
 import PresidentSignBatchProgressBar from '@/components/admin/convenios/PresidentSignBatchProgressBar';
 import ConvenioReviewDialog from '@/components/admin/convenios/ConvenioReviewDialog';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import ConvenioActivityTimeline from '@/components/admin/convenios/ConvenioActivityTimeline';
 import ImportDuplicateConfirmDialog from '@/components/admin/convenios/ImportDuplicateConfirmDialog';
 import InvalidateConvenioDialog from '@/components/admin/convenios/InvalidateConvenioDialog';
@@ -632,6 +641,7 @@ const AdminDocumentSigningPage: React.FC = () => {
   const [selectedTrackingIds, setSelectedTrackingIds] = useState<Set<number>>(new Set());
   const [isBulkSigning, setIsBulkSigning] = useState(false);
   const [isBulkCompletingReview, setIsBulkCompletingReview] = useState(false);
+  const [confirmBulkCompleteReviewOpen, setConfirmBulkCompleteReviewOpen] = useState(false);
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewBatchId, setReviewBatchId] = useState<number | null>(null);
@@ -2422,6 +2432,7 @@ const AdminDocumentSigningPage: React.FC = () => {
       toast.error('Error al completar en lote', { description: err?.message });
     } finally {
       setIsBulkCompletingReview(false);
+      setConfirmBulkCompleteReviewOpen(false);
     }
   };
 
@@ -3019,7 +3030,7 @@ const AdminDocumentSigningPage: React.FC = () => {
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                onClick={() => void handleBulkCompleteReview()}
+                                onClick={() => setConfirmBulkCompleteReviewOpen(true)}
                                 disabled={isBulkCompletingReview}
                                 className="gap-1.5"
                               >
@@ -5851,6 +5862,36 @@ const AdminDocumentSigningPage: React.FC = () => {
             onOpenChange={setCampaignDialogOpen}
             onStarted={handleCampaignStarted}
           />
+          <AlertDialog
+            open={confirmBulkCompleteReviewOpen}
+            onOpenChange={(open) => {
+              if (!isBulkCompletingReview) {
+                setConfirmBulkCompleteReviewOpen(open);
+              }
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Completar revisión de los seleccionados</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Se marcarán {reviewCompleteEligibleSelectedIds.length} convenio(s) como completados y se enviará
+                  el correo del convenio firmado a cada afiliado, sin revisarlos uno a uno. Esta acción no se puede
+                  deshacer. ¿Desea continuar?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={isBulkCompletingReview}>Cancelar</AlertDialogCancel>
+                <Button
+                  disabled={isBulkCompletingReview || reviewCompleteEligibleSelectedIds.length === 0}
+                  onClick={() => void handleBulkCompleteReview()}
+                  className="gap-1.5"
+                >
+                  {isBulkCompletingReview && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Completar {reviewCompleteEligibleSelectedIds.length} convenio(s)
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           <ConvenioReviewDialog
             open={reviewDialogOpen}
             onOpenChange={setReviewDialogOpen}
