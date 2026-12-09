@@ -135,6 +135,7 @@ import ExportConvenioHistoryDialog from '@/components/admin/convenios/ExportConv
 import PresidentSignCampaignDialog from '@/components/admin/convenios/PresidentSignCampaignDialog';
 import PresidentSignBatchProgressBar from '@/components/admin/convenios/PresidentSignBatchProgressBar';
 import ConvenioReviewDialog from '@/components/admin/convenios/ConvenioReviewDialog';
+import ConvenioActivityTimeline from '@/components/admin/convenios/ConvenioActivityTimeline';
 import ImportDuplicateConfirmDialog from '@/components/admin/convenios/ImportDuplicateConfirmDialog';
 import InvalidateConvenioDialog from '@/components/admin/convenios/InvalidateConvenioDialog';
 import RequestAffiliateResignDialog from '@/components/admin/convenios/RequestAffiliateResignDialog';
@@ -5411,6 +5412,16 @@ const AdminDocumentSigningPage: React.FC = () => {
                         <span className="font-semibold text-red-800">Error del sistema</span>
                         <p className="text-sm text-red-700 mt-1 whitespace-pre-wrap">{trackingDetailSendError}</p>
                       </div>
+                    )}
+                    {(trackingDetail.president_sign_requested_by ||
+                      trackingDetail.completed_by ||
+                      (trackingDetail.activities?.length ?? 0) > 0) && (
+                      <ConvenioActivityTimeline
+                        presidentSignRequestedBy={trackingDetail.president_sign_requested_by}
+                        completedBy={trackingDetail.completed_by}
+                        completedAt={trackingDetail.tracking.completed_at ?? null}
+                        activities={trackingDetail.activities}
+                      />
                     )}
                   </div>
 

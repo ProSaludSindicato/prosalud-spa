@@ -280,6 +280,8 @@ export interface ConvenioEmailTracking {
   pdf_final_path?: string | null;
   firmado_afiliado_at?: string | null;
   firmado_presidente_at?: string | null;
+  completed_at?: string | null;
+  completed_by_user_id?: number | null;
   rechazado_at?: string | null;
   motivo_rechazo?: string | null;
   sede?: string | null;
@@ -634,12 +636,43 @@ export interface TrackingDetailResponse {
     integrity: ConvenioSigningIntegrity | null;
     convenio_data: Record<string, unknown> | null;
     convenio_data_fields: ConvenioDataField[];
-    generated_by: {
-      id: number;
-      name: string;
-      email: string;
-    } | null;
+    generated_by: ConvenioActivityUser | null;
+    president_sign_requested_by?: ConvenioActivityUser | null;
+    completed_by?: ConvenioActivityUser | null;
+    activities?: ConvenioTrackingActivity[];
   };
+}
+
+export interface ConvenioActivityUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export type ConvenioTrackingActivityAction =
+  | 'president_sign_requested'
+  | 'president_signed'
+  | 'president_sign_failed'
+  | 'auto_completed'
+  | 'completed'
+  | 'complete_failed'
+  | 'review_rejected'
+  | 'completed_by_command';
+
+export interface ConvenioTrackingActivity {
+  id: number;
+  action: ConvenioTrackingActivityAction | string;
+  label: string;
+  source: 'web' | 'web_bulk' | 'queue' | 'console' | string;
+  source_label: string;
+  from_estado: string | null;
+  to_estado: string | null;
+  user: ConvenioActivityUser | null;
+  president_sign_batch_id: number | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string | null;
 }
 
 /**
@@ -1585,6 +1618,13 @@ export interface PresidentSignBatchProgress {
   processed: number;
   created_at: string | null;
   updated_at: string | null;
+  requested_by?: ConvenioActivityUser | null;
+  completed_by_users?: Array<{
+    user: ConvenioActivityUser | null;
+    total: number;
+    first_completed_at: string | null;
+    last_completed_at: string | null;
+  }>;
 }
 
 const PRESIDENT_SIGN_BATCH_DISMISSED_KEY = 'prosalud.president-sign-batch.dismissed';
