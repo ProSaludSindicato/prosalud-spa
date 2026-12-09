@@ -171,6 +171,17 @@ export default function PresidentSignBatchProgressBar({
                 <span>Errores: {batch.errors}</span>
                 <span>Completados: {batch.completed}</span>
               </div>
+              {batch.requested_by && (
+                <p className="text-xs text-sky-900/80">Lanzado por: {batch.requested_by.name}</p>
+              )}
+              {(batch.completed_by_users?.length ?? 0) > 0 && (
+                <p className="text-xs text-sky-900/80">
+                  Completados por:{' '}
+                  {batch.completed_by_users!
+                    .map((row) => `${row.user?.name ?? 'Sin usuario registrado'} (${row.total})`)
+                    .join(', ')}
+                </p>
+              )}
               {isIncomplete && (
                 <p className="text-xs text-amber-900/80">
                   Quedaron registros sin procesar. Si detuvo los jobs manualmente,{' '}
