@@ -135,6 +135,7 @@ import ExportConvenioHistoryDialog from '@/components/admin/convenios/ExportConv
 import PresidentSignCampaignDialog from '@/components/admin/convenios/PresidentSignCampaignDialog';
 import PresidentSignBatchProgressBar from '@/components/admin/convenios/PresidentSignBatchProgressBar';
 import ConvenioReviewDialog from '@/components/admin/convenios/ConvenioReviewDialog';
+import ConvenioManagementStatistics from '@/components/admin/convenios/ConvenioManagementStatistics';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -5320,6 +5321,11 @@ const AdminDocumentSigningPage: React.FC = () => {
                             )}
                           </div>
                         )}
+
+                        <ConvenioManagementStatistics
+                          processTimes={statsData.data.process_times}
+                          management={statsData.data.management}
+                        />
                       </div>
                     ) : (
                       <div className="text-center py-8">

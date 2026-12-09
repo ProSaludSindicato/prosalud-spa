@@ -608,6 +608,8 @@ export interface StatisticsResponse {
       average: number | null;
       distribution: Record<1 | 2 | 3 | 4 | 5, number>;
     } | null;
+    process_times?: ConvenioProcessTimes | null;
+    management?: ConvenioManagementMetrics;
     by_sede?: Array<{
       sede: string;
       total: number;
@@ -619,6 +621,37 @@ export interface StatisticsResponse {
       satisfaction_average?: number | null;
     }>;
   };
+}
+
+export interface ConvenioProcessTimeMetric {
+  average_hours: number | null;
+  count: number;
+}
+
+export interface ConvenioProcessTimes {
+  envio_a_firma_afiliado: ConvenioProcessTimeMetric;
+  firma_afiliado_a_firma_presidente: ConvenioProcessTimeMetric;
+  firma_presidente_a_completado: ConvenioProcessTimeMetric;
+  envio_a_completado: ConvenioProcessTimeMetric;
+}
+
+export interface ConvenioManagementUserMetrics {
+  user: { id: number; name: string; email: string };
+  generated: number;
+  president_sign_requested: number;
+  completed: number;
+  completed_individual: number;
+  completed_bulk: number;
+  review_rejected: number;
+  average_review_hours: number | null;
+  last_activity_at: string | null;
+}
+
+export interface ConvenioManagementMetrics {
+  users: ConvenioManagementUserMetrics[];
+  president_sign_batches: number;
+  average_batch_size: number | null;
+  activity_tracking_since: string | null;
 }
 
 export interface ConvenioDataField {
