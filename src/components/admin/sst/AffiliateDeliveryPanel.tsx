@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { ClipboardCheck, ClipboardList, Eye, Signature, UploadCloud, ChevronDown, ChevronUp, CreditCard } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, Eye, Signature, UploadCloud, ChevronDown, ChevronUp, CreditCard, Ruler } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import type {
   SstAffiliate,
@@ -26,6 +26,7 @@ import type {
 import { cn } from '@/lib/utils';
 import { SignatureCaptureDrawer } from '@/components/admin/sst/SignatureCaptureDrawer';
 import { normalizeSstColorKey, resolveSstColorInfo } from './color-utils';
+import { findReportedSizeVariantIndex, getReportedSizeForItem } from './size-utils';
 
 interface AffiliateDeliveryPanelProps {
   affiliate: SstAffiliate;
@@ -312,6 +313,40 @@ const renderColorSwatch = (color?: string) => {
     );
   };
 
+  const ReportedSizeHint = ({
+    item,
+    variantIndex,
+    isSelected,
+  }: {
+    item: SstInventoryItem;
+    variantIndex?: number;
+    isSelected: boolean;
+  }) => {
+    const reportedSize = getReportedSizeForItem(item, affiliate.reportedSizes);
+    if (!reportedSize) return null;
+
+    const reportedIndex = findReportedSizeVariantIndex(item, affiliate.reportedSizes);
+    if (reportedIndex < 0) {
+      return (
+        <span className="mt-1 block text-[11px] text-amber-700">
+          Encuesta: {reportedSize} (no disponible)
+        </span>
+      );
+    }
+
+    const isUsingReported = isSelected && (variantIndex ?? 0) === reportedIndex;
+    return (
+      <span className={cn('mt-1 block text-[11px]', isUsingReported ? 'text-emerald-700' : 'text-slate-500')}>
+        {isUsingReported ? 'Talla de la encuesta' : `Encuesta: ${reportedSize}`}
+      </span>
+    );
+  };
+
+  const reportedSizes = affiliate.reportedSizes;
+  const reportedSizesSurveyDate = reportedSizes?.surveyDate
+    ? new Date(reportedSizes.surveyDate).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
+    : null;
+
   const asDeliveryItems = (): SstDeliveryItemSelection[] => {
     const items = Object.entries(selectedItems).map(([itemId, state]) => {
       const item = expandedInventoryMap.get(itemId);
@@ -360,6 +395,11 @@ const renderColorSwatch = (color?: string) => {
       if (checked) {
         let resolvedVariantIndex: number | undefined =
           item.variants && item.variants.length > 0 ? 0 : undefined;
+
+        const reportedIndex = findReportedSizeVariantIndex(item, affiliate.reportedSizes);
+        if (reportedIndex >= 0) {
+          resolvedVariantIndex = reportedIndex;
+        }
 
         if (item.category === 'Dotación' && generalDotationSize && item.variants && item.variants.length > 0) {
           const matchIndex = item.variants.findIndex(
@@ -542,6 +582,28 @@ const renderColorSwatch = (color?: string) => {
               )}
             </div>
           </div>
+          {reportedSizes ? (
+            <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              <Ruler className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <div className="min-w-0">
+                <p className="font-medium">
+                  Tallas de la encuesta sociodemográfica:{' '}
+                  <span className="font-semibold">Vestimenta {reportedSizes.clothing ?? '—'}</span>
+                  {' · '}
+                  <span className="font-semibold">Calzado {reportedSizes.footwear ?? '—'}</span>
+                </p>
+                <p className="text-xs text-emerald-800">
+                  Se preseleccionan al marcar cada artículo; puedes cambiarlas si es necesario.
+                  {reportedSizesSurveyDate && ` Encuesta del ${reportedSizesSurveyDate}.`}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+              <Ruler className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <p>El afiliado no tiene tallas registradas en la encuesta sociodemográfica. Selecciona la talla manualmente.</p>
+            </div>
+          )}
           {formError && (
             <Alert variant="destructive">
               <AlertTitle>Acción requerida</AlertTitle>
@@ -699,6 +761,7 @@ const renderColorSwatch = (color?: string) => {
                           </TableCell>
                           <TableCell>
                             {hasVariants ? (
+                              <>
                               <Select
                                 disabled={!isSelected}
                                 value={String(itemState?.variantIndex ?? 0)}
@@ -723,6 +786,8 @@ const renderColorSwatch = (color?: string) => {
                                   ))}
                                 </SelectContent>
                               </Select>
+                              <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex} isSelected={isSelected} />
+                              </>
                             ) : (
                               <span className="text-sm text-slate-500">—</span>
                             )}
@@ -793,6 +858,7 @@ const renderColorSwatch = (color?: string) => {
                             <div>
                               <Label className="text-xs font-medium text-slate-500 mb-1 block">Talla</Label>
                               {hasVariants ? (
+                                <>
                                 <Select
                                   disabled={!isSelected}
                                   value={String(itemState?.variantIndex ?? 0)}
@@ -814,6 +880,8 @@ const renderColorSwatch = (color?: string) => {
                                     ))}
                                   </SelectContent>
                                 </Select>
+                                <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex} isSelected={isSelected} />
+                                </>
                               ) : (
                                 <span className="text-sm text-slate-500">—</span>
                               )}

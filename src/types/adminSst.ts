@@ -10,6 +10,9 @@ export interface SstInventoryVariant {
   stockAvailable?: number;
 }
 
+/** Qué talla de la encuesta sociodemográfica aplica al artículo. */
+export type SstInventorySizeType = 'clothing' | 'footwear';
+
 export interface SstInventoryItem {
   id: string;
   baseId?: string;
@@ -20,6 +23,14 @@ export interface SstInventoryItem {
   description?: string;
   unit?: string;
   gender?: string;
+  sizeType?: SstInventorySizeType;
+}
+
+/** Tallas que el afiliado reportó en su encuesta sociodemográfica más reciente. */
+export interface SstReportedSizes {
+  clothing: string | null;
+  footwear: string | null;
+  surveyDate: string | null;
 }
 
 export interface SstAffiliate {
@@ -36,6 +47,7 @@ export interface SstAffiliate {
   lastDeliveryAt?: string;
   pendingTrainings?: string[];
   notes?: string | null;
+  reportedSizes?: SstReportedSizes | null;
 }
 
 export type SstDeliveryType = 'first_time' | 'periodic';

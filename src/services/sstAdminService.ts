@@ -112,6 +112,13 @@ const mapAffiliate = (affiliate: any): SstAffiliate => ({
   convenioStatus: affiliate.convenioStatus ?? undefined,
   lastDeliveryAt: affiliate.lastDeliveryAt ?? undefined,
   notes: affiliate.notes ?? null,
+  reportedSizes: affiliate.reportedSizes
+    ? {
+        clothing: affiliate.reportedSizes.clothing ?? null,
+        footwear: affiliate.reportedSizes.footwear ?? null,
+        surveyDate: affiliate.reportedSizes.surveyDate ?? null,
+      }
+    : null,
 });
 
 const mapDeliveryRecord = (record: any): SstDeliveryRecord => {
@@ -216,6 +223,7 @@ const mapInventoryItem = (item: any): SstInventoryItem => ({
   unit: item.unit ?? undefined,
   variants: Array.isArray(item.variants) ? item.variants : undefined,
   gender: item.gender ?? item.genero ?? undefined,
+  sizeType: item.sizeType === 'clothing' || item.sizeType === 'footwear' ? item.sizeType : undefined,
 });
 
 const fetchJson = async <T>(input: RequestInfo, init?: RequestInit): Promise<T | undefined> => {
