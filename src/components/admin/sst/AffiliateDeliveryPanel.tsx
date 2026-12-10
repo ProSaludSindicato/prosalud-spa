@@ -321,7 +321,7 @@ const renderColorSwatch = (color?: string) => {
     if (reportedIndex < 0) {
       return (
         <span className="mt-1 block text-[11px] text-amber-700">
-          Encuesta: {reportedSize} (no disponible)
+          Encuesta: {reportedSize} (este artículo no tiene esa talla)
         </span>
       );
     }
