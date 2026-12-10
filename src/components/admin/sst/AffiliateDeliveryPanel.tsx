@@ -313,15 +313,7 @@ const renderColorSwatch = (color?: string) => {
     );
   };
 
-  const ReportedSizeHint = ({
-    item,
-    variantIndex,
-    isSelected,
-  }: {
-    item: SstInventoryItem;
-    variantIndex?: number;
-    isSelected: boolean;
-  }) => {
+  const ReportedSizeHint = ({ item, variantIndex }: { item: SstInventoryItem; variantIndex?: number }) => {
     const reportedSize = getReportedSizeForItem(item, affiliate.reportedSizes);
     if (!reportedSize) return null;
 
@@ -334,7 +326,7 @@ const renderColorSwatch = (color?: string) => {
       );
     }
 
-    const isUsingReported = isSelected && (variantIndex ?? 0) === reportedIndex;
+    const isUsingReported = (variantIndex ?? 0) === reportedIndex;
     return (
       <span className={cn('mt-1 block text-[11px]', isUsingReported ? 'text-emerald-700' : 'text-slate-500')}>
         {isUsingReported ? 'Talla de la encuesta' : `Encuesta: ${reportedSize}`}
@@ -389,27 +381,26 @@ const renderColorSwatch = (color?: string) => {
     }));
   };
 
+  /** Talla que tomará el artículo al marcarlo: la talla general manual, si no la de la encuesta, si no la primera. */
+  const resolveDefaultVariantIndex = (item: SstInventoryItem): number | undefined => {
+    if (!item.variants || item.variants.length === 0) return undefined;
+
+    if (item.category === 'Dotación' && generalDotationSize) {
+      const generalIndex = item.variants.findIndex(
+        (variant) => variant.size?.trim().toLowerCase() === generalDotationSize.trim().toLowerCase(),
+      );
+      if (generalIndex >= 0) return generalIndex;
+    }
+
+    const reportedIndex = findReportedSizeVariantIndex(item, affiliate.reportedSizes);
+    return reportedIndex >= 0 ? reportedIndex : 0;
+  };
+
   const handleToggleItem = (item: SstInventoryItem, checked: boolean) => {
     setSelectedItems((prev) => {
       const next = { ...prev };
       if (checked) {
-        let resolvedVariantIndex: number | undefined =
-          item.variants && item.variants.length > 0 ? 0 : undefined;
-
-        const reportedIndex = findReportedSizeVariantIndex(item, affiliate.reportedSizes);
-        if (reportedIndex >= 0) {
-          resolvedVariantIndex = reportedIndex;
-        }
-
-        if (item.category === 'Dotación' && generalDotationSize && item.variants && item.variants.length > 0) {
-          const matchIndex = item.variants.findIndex(
-            (variant) =>
-              variant.size?.trim().toLowerCase() === generalDotationSize.trim().toLowerCase(),
-          );
-          if (matchIndex >= 0) {
-            resolvedVariantIndex = matchIndex;
-          }
-        }
+        const resolvedVariantIndex = resolveDefaultVariantIndex(item);
 
         const rawQuantity =
           item.category === 'Dotación' && generalDotationQuantity !== '' ? generalDotationQuantity : 1;
@@ -764,7 +755,7 @@ const renderColorSwatch = (color?: string) => {
                               <>
                               <Select
                                 disabled={!isSelected}
-                                value={String(itemState?.variantIndex ?? 0)}
+                                value={String(itemState?.variantIndex ?? resolveDefaultVariantIndex(item) ?? 0)}
                                 onValueChange={(value) =>
                                   handleVariantChange(item.id, Number.parseInt(value, 10))
                                 }
@@ -786,7 +777,7 @@ const renderColorSwatch = (color?: string) => {
                                   ))}
                                 </SelectContent>
                               </Select>
-                              <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex} isSelected={isSelected} />
+                              <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex ?? resolveDefaultVariantIndex(item)} />
                               </>
                             ) : (
                               <span className="text-sm text-slate-500">—</span>
@@ -861,7 +852,7 @@ const renderColorSwatch = (color?: string) => {
                                 <>
                                 <Select
                                   disabled={!isSelected}
-                                  value={String(itemState?.variantIndex ?? 0)}
+                                  value={String(itemState?.variantIndex ?? resolveDefaultVariantIndex(item) ?? 0)}
                                   onValueChange={(value) =>
                                     handleVariantChange(item.id, Number.parseInt(value, 10))
                                   }
@@ -880,7 +871,7 @@ const renderColorSwatch = (color?: string) => {
                                     ))}
                                   </SelectContent>
                                 </Select>
-                                <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex} isSelected={isSelected} />
+                                <ReportedSizeHint item={item} variantIndex={itemState?.variantIndex ?? resolveDefaultVariantIndex(item)} />
                                 </>
                               ) : (
                                 <span className="text-sm text-slate-500">—</span>
