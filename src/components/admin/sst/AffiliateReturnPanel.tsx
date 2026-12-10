@@ -836,6 +836,9 @@ export function AffiliateReturnPanel({
                                       {resolveSstColorInfo(item.defaultColor)?.label ?? item.defaultColor}
                                     </span>
                                   )}
+                                  {item.description && (
+                                    <span className="text-xs text-slate-500 break-words">{item.description}</span>
+                                  )}
                                 </div>
                               </div>
                             </TableCell>
@@ -963,6 +966,9 @@ export function AffiliateReturnPanel({
                                     <span className="text-xs text-slate-600">
                                       {resolveSstColorInfo(item.defaultColor)?.label ?? item.defaultColor}
                                     </span>
+                                  )}
+                                  {item.description && (
+                                    <span className="text-xs text-slate-500 break-words">{item.description}</span>
                                   )}
                                 </div>
                               </div>

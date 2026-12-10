@@ -50,7 +50,7 @@ const getInventoryItemSearchValue = (item: SstInventoryItem | undefined) => {
   const colorInfo = resolveSstColorInfo(item.defaultColor);
   const colorText = colorInfo?.label ?? '';
   const rawColor = item.defaultColor ?? '';
-  return `${item.name} ${item.gender ?? ''} ${colorText} ${rawColor}`.toLowerCase();
+  return `${item.name} ${item.gender ?? ''} ${colorText} ${rawColor} ${item.description ?? ''}`.toLowerCase();
 };
 
 const DELIVERY_TYPE_LABELS: Record<SstDeliveryType, string> = {
@@ -747,6 +747,9 @@ const renderColorSwatch = (color?: string) => {
                                     {resolveSstColorInfo(item.defaultColor)?.label ?? item.defaultColor}
                                   </span>
                                 )}
+                                {item.description && (
+                                  <span className="text-xs text-slate-500 break-words">{item.description}</span>
+                                )}
                               </div>
                             </div>
                           </TableCell>
@@ -841,6 +844,9 @@ const renderColorSwatch = (color?: string) => {
                                   <span className="text-xs text-slate-600">
                                     {resolveSstColorInfo(item.defaultColor)?.label ?? item.defaultColor}
                                   </span>
+                                )}
+                                {item.description && (
+                                  <span className="text-xs text-slate-500 break-words">{item.description}</span>
                                 )}
                               </div>
                             </div>
